@@ -268,6 +268,11 @@ func serveGamesPlay(env *Env, w http.ResponseWriter, r *http.Request, rest strin
 		q := url.Values{}
 		q.Set("pack", gamesPath+"/p/"+token+"/game.rgpk")
 		q.Set("game", g.id)
+		// ?gl=1: the whole frame drawn by the engine with WebGL2 (shadows,
+		// normal maps, GPU particles); the page's default is the older path
+		if r.URL.Query().Get("gl") == "1" {
+			q.Set("gl", "1")
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		http.Redirect(w, r, gamesEnginePath+"?"+q.Encode(), http.StatusFound)
 		return
