@@ -693,6 +693,9 @@ async function sharedIndexOf(f) {
   if (f.status !== "ready") return "";
   const kept = sharedIndexes.get(f.id);
   if (kept && kept.updated === f.updated) return kept.json;
+  // read again (an edit, a new upload): the window's tiles were drawn from
+  // the file as it was, under keys that do not change with it
+  if (kept) dropFigmaThumbs(f.id);
   const json = JSON.stringify(await sharedIndex(f.id));
   sharedIndexes.set(f.id, { updated: f.updated, json });
   return json;
@@ -792,6 +795,10 @@ async function sharedRequest(r) {
 // The open file window's tiles: each screen or part drawn small by the
 // server and kept among the pictures under its key (not a deck's file).
 const figmaThumbBusy = new Set();
+function dropFigmaThumbs(fileId) {
+  const prefix = `/__figma-thumb/${fileId}/`;
+  for (const key of [...pictures.keys()]) if (key.startsWith(prefix)) pictures.delete(key);
+}
 function loadFigmaThumbs() {
   let list = [];
   try { list = JSON.parse(app.figmaThumbsJson() || "[]"); } catch (_) { return; }
