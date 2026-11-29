@@ -1272,7 +1272,7 @@ func TestGamesExamples(t *testing.T) {
 	if !strings.Contains(core, "topic") || strings.Contains(core, "AnimationMixer") {
 		t.Fatal("the core guide: topics listed, 3D in its own")
 	}
-	for topic, want := range map[string]string{"3d": "AnimationMixer", "menus": "onBack", "examples": "muistipeli", "example:nappikisa": "function Half(", "EXAMPLE:muistipeli": "## style.css"} {
+	for topic, want := range map[string]string{"3d": "AnimationMixer", "menus": "onBack", "cli": "rg shot", "examples": "muistipeli", "example:nappikisa": "function Half(", "EXAMPLE:muistipeli": "## style.css"} {
 		if g := gamesMustTool(t, env, admin, "games_guide", map[string]any{"topic": topic})["text"].(string); !strings.Contains(g, want) {
 			t.Fatalf("topic %s: no %q", topic, want)
 		}

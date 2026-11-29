@@ -162,5 +162,6 @@ This page is the core. Call `games_guide` again with `topic` for more when the g
 | --- | --- |
 | `menus` | screens and menus: a start menu, choosing a level or size, two players or the phone, a results panel, onBack, keeping progress |
 | `3d` | 3D: `<scene3d>` as React Three Fiber, glTF models and animation, taps on 3D objects, the older `rg.three` API |
+| `cli` | the `rg` command-line tool on a computer: real-GL screenshots in under a second, checks with line numbers, frame times; the fastest loop when you work in a RangerGames checkout |
 | `examples` | whole example games to learn from (small, few files) |
 | `example:<name>` | one example's files, e.g. `example:muistipeli`; `create_game` with `example` starts a game from it |

@@ -1128,11 +1128,13 @@ func gamesGuideTopic(a map[string]any) (any, error) {
 		return map[string]any{"guide": gamesGuideMenus}, nil
 	case t == "examples":
 		return map[string]any{"guide": gamesExamplesText()}, nil
+	case t == "cli" || t == "rg" || t == "local":
+		return map[string]any{"guide": gamesGuideCLI}, nil
 	}
 	if x := gamesExampleOf(strings.TrimPrefix(t, "example:")); x != nil {
 		return map[string]any{"guide": gamesExampleText(x)}, nil
 	}
-	return nil, roomErr{"No such topic: " + t + ". Topics: menus, 3d, examples, example:<name>."}
+	return nil, roomErr{"No such topic: " + t + ". Topics: menus, 3d, cli, examples, example:<name>."}
 }
 
 // speech for those not invited, and the site's monthly budget for everyone

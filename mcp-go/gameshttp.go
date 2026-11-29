@@ -56,6 +56,9 @@ var gamesGuide3D string
 //go:embed assets/games-guide-menus.md
 var gamesGuideMenus string
 
+//go:embed assets/games-guide-cli.md
+var gamesGuideCLI string
+
 // the launcher a pack carries (the engine opens /games/launcher when a game is
 // closed): it starts the game again at its first page
 //
@@ -86,8 +89,8 @@ var gamesGameID = strProp("The game's id (list_games)")
 
 var gamesTools = []roomTool{
 	{name: "games_guide", title: "Games guide", readOnly: true,
-		desc:  "How a RangerGames game is written: the folder (game.json, game.tsx, style.css, pictures, sounds), the frame loop (init, tick, view, pointer and key handlers), the rg.* API (sounds, speech files, vibration, saves, celebrate, random) and the layout CSS the engine knows. Read it before writing a game. With topic, one subject in depth: menus (screens, menus, levels, two players, results), 3d, examples (whole example games), example:<name> (one example's files).",
-		props: map[string]any{"topic": strProp("Optional: menus, 3d, examples or example:<name> (e.g. example:muistipeli); without it, the core guide")}},
+		desc:  "How a RangerGames game is written: the folder (game.json, game.tsx, style.css, pictures, sounds), the frame loop (init, tick, view, pointer and key handlers), the rg.* API (sounds, speech files, vibration, saves, celebrate, random) and the layout CSS the engine knows. Read it before writing a game. With topic, one subject in depth: menus (screens, menus, levels, two players, results), 3d, cli (the rg command-line tool: real-GL screenshots, checks and frame times on a computer, the fastest dev loop), examples (whole example games), example:<name> (one example's files).",
+		props: map[string]any{"topic": strProp("Optional: menus, 3d, cli, examples or example:<name> (e.g. example:muistipeli); without it, the core guide")}},
 	{name: "list_games", title: "List games", readOnly: true,
 		desc: "Your games: id, name, whether published, the preview_url (always plays the latest files) and the link when published."},
 	{name: "create_game", title: "Create a game",
