@@ -15,7 +15,7 @@
 //	                                metadata (DesignViewer's FigIndex)
 //	shared/{id}/cut/{node}.evg.json one screen as an EVG document
 //	shared/{id}/img/{name}          the pictures the screens paint
-//	shared/{id}/png/{node}@{k}.png  a screen or a part drawn, made the first
+//	shared/{id}/png/{node}@{k}-{max}-{card}.png  a screen or a part drawn, made the first
 //	                                time it is asked for
 //	shared/{id}/export/{name}.fig   the file built for a download
 //	sharedmeta/{id}.json            the file's card: name, size, state,
@@ -798,7 +798,10 @@ func (s *sharedFiles) draw(ctx context.Context, id, node string, scale float64, 
 		}
 		node = t.node
 	}
-	kept := sharedDir(id) + "/png/" + sharedNodeFile(node) + "@" + strconv.FormatFloat(scale, 'f', -1, 64) + "-" + strconv.Itoa(maxSide) + ".png"
+	// named for the card it was drawn from: a draw that began before an
+	// edit and ends after the re-read cleared png/ keeps the old picture
+	// under the old card's name, never under the new one's
+	kept := sharedDir(id) + "/png/" + sharedNodeFile(node) + "@" + strconv.FormatFloat(scale, 'f', -1, 64) + "-" + strconv.Itoa(maxSide) + "-" + strconv.FormatInt(f.Updated, 36) + ".png"
 	if b, err := s.files.Read(ctx, kept, 64<<20); err == nil {
 		return b, nil
 	}
