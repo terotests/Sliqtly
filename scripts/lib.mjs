@@ -161,6 +161,7 @@ const CHECKOUT_HAS = {
   rangermarkdown: "src/MdLayout.rgr",
   rangerpptx: "src/PptxModel.rgr",
   componentengine: "cerxes/Cargo.toml",
+  ranger3d: "crates/rg3d_c/Cargo.toml",
   designviewer: "src/index/FigIndex.rgr",
   rangergit: "pkg/src/GitPush.rgr",
 };
@@ -236,6 +237,42 @@ export function ensureCerxes({ update = false } = {}) {
     throw new Error(`cargo build of ${crate} failed:\n${text.split("\n").slice(-30).join("\n")}`);
   }
   out.wasm = path.join(target, "wasm32-wasip1", "release", "cerxes_wasm.wasm");
+  return out;
+}
+
+/**
+ * Ranger3D for <scene3d engine="ranger3d"> (web/ranger3d.js): its web build,
+ * rg3d.wasm (crates/rg3d_c with rg_gl) and r3d.js, made by the checkout's own
+ * scripts (setup.sh pins its Ranger and RangerThree; cargo keeps the build
+ * in .deps/r3d-target). { wasm, js, why }: `wasm` null when cargo or its
+ * wasm32-wasip1 target is missing (`why` says which); those worlds then say
+ * Ranger3D did not start.
+ */
+export function ensureRanger3D({ update = false } = {}) {
+  const dir = ensureCheckout("ranger3d", { update });
+  const out = { wasm: null, js: path.join(dir, "web", "r3d.js"), why: "" };
+  const setup = spawnSync("bash", ["scripts/setup.sh"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  if (setup.status !== 0) throw new Error(`Ranger3D scripts/setup.sh failed:\n${(setup.stderr || "").trim().split("\n").slice(-20).join("\n")}`);
+  const target = path.join(depsDir, "r3d-target");
+  const r = spawnSync("cargo", ["build", "--release", "--target", "wasm32-wasip1", "-p", "rg3d_c"], {
+    cwd: dir,
+    env: { ...process.env, CARGO_TARGET_DIR: target },
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (r.error) {
+    out.why = "no cargo (https://rustup.rs, then rustup target add wasm32-wasip1)";
+    return out;
+  }
+  if (r.status !== 0) {
+    const text = (r.stderr || "").trim();
+    if (/wasm32-wasip1/.test(text) && /target may not be installed|can't find crate for `(core|std)`/.test(text)) {
+      out.why = "cargo has no wasm32-wasip1 target (rustup target add wasm32-wasip1)";
+      return out;
+    }
+    throw new Error(`cargo build of Ranger3D failed:\n${text.split("\n").slice(-30).join("\n")}`);
+  }
+  out.wasm = path.join(target, "wasm32-wasip1", "release", "rg3d_c.wasm");
   return out;
 }
 

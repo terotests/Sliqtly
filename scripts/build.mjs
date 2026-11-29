@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { ensureRanger, ensureRangerDiff, ensureCerxes, depsUsed, compile, root, webDir, distDir, log } from "./lib.mjs";
+import { ensureRanger, ensureRangerDiff, ensureCerxes, ensureRanger3D, depsUsed, compile, root, webDir, distDir, log } from "./lib.mjs";
 import { createRequire } from "node:module";
 import { formatCss } from "./format-css.mjs";
 import { themeCss, themeNames } from "./themes.mjs";
@@ -186,9 +186,17 @@ export function build({ ranger } = {}) {
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.copyFileSync(from, to);
   };
-  for (const f of ["index.html", "connect.html", "oauth.html", "main.js", "vfs.js", "i18n.js", "sheets-live.js", "image-adjust.js", "trace-worker.js", "picture.js", "versions.js", "versions-ui.js", "brand.js", "decklist.js", "published.js", "linkdays.js", "decksafe.js", "drafts.js", "rooms.js", "vaults.js", "stories.js", "roomchat.js", "cloudchat.js", "cloudpresence.js", "layoutsync.js", "storysession.js", "presence.js", "aiassist.js", "fileclip.js", "slideclip.js", "decktabs.js", "account.js", "version-view.js", "twoscreen.js", "player-file.js", "collab.js", "sharefiles.js", "sharedfiles.js", "eventline.js", "recorder.js", "meet.js", "press.js", "textmenu.js", "stagelink.js", "githistory.js", "viewlink.js", "slidetext.js", "trace-source.js", "book.js", "bookgl.js", "bookturn.js", "videoexport.js", "mp4mux.js", "mp4export.js", "videoplays.js", "video-worker.js", "recstream.js", "playlink.js", "themepics.js", "sliqtly.js", "storedtype.js", "apps.js", "apps-runtime.js", "node-runtime.js", "sound.js", "script-runtime.js", "sprite-runtime.js", "presenter-runtime.js", "three3d.js", "flight3d.js", "sitescript.js", "music.js", "beatfx.js", "cerxes-worker.js", "fxdeck.js", "pixels.js", "play.html", "play.js", "playflight.js", "viewplay.js", "pres.css", "chart-editor.css", "toolbar.css", "hint.css", "find.css", "docbar.css", "toc.css", "panels.css"]) copy(path.join(webDir, f), path.join(distDir, f));
+  for (const f of ["index.html", "connect.html", "oauth.html", "main.js", "vfs.js", "i18n.js", "sheets-live.js", "image-adjust.js", "trace-worker.js", "picture.js", "versions.js", "versions-ui.js", "brand.js", "decklist.js", "published.js", "linkdays.js", "decksafe.js", "drafts.js", "rooms.js", "vaults.js", "stories.js", "roomchat.js", "cloudchat.js", "cloudpresence.js", "layoutsync.js", "storysession.js", "presence.js", "aiassist.js", "fileclip.js", "slideclip.js", "decktabs.js", "account.js", "version-view.js", "twoscreen.js", "player-file.js", "collab.js", "sharefiles.js", "sharedfiles.js", "eventline.js", "recorder.js", "meet.js", "press.js", "textmenu.js", "stagelink.js", "githistory.js", "viewlink.js", "slidetext.js", "trace-source.js", "book.js", "bookgl.js", "bookturn.js", "videoexport.js", "mp4mux.js", "mp4export.js", "videoplays.js", "video-worker.js", "recstream.js", "playlink.js", "themepics.js", "sliqtly.js", "storedtype.js", "apps.js", "apps-runtime.js", "node-runtime.js", "sound.js", "script-runtime.js", "sprite-runtime.js", "presenter-runtime.js", "three3d.js", "ranger3d.js", "r3dscene.js", "flight3d.js", "sitescript.js", "music.js", "beatfx.js", "cerxes-worker.js", "fxdeck.js", "pixels.js", "play.html", "play.js", "playflight.js", "viewplay.js", "pres.css", "chart-editor.css", "toolbar.css", "hint.css", "find.css", "docbar.css", "toc.css", "panels.css"]) copy(path.join(webDir, f), path.join(distDir, f));
   // programs on slides (web/apps.js): CErXes as WebAssembly, the runtime the
   // frames go through, and the WASI the engine needs, from componentengine
+  // <scene3d engine="ranger3d">: Ranger3D's web build
+  const r3d = ensureRanger3D();
+  copy(r3d.js, path.join(distDir, "r3d.js"));
+  if (r3d.wasm) copy(r3d.wasm, path.join(distDir, "rg3d.wasm"));
+  else {
+    fs.rmSync(path.join(distDir, "rg3d.wasm"), { force: true });
+    log(`Ranger3D not built: ${r3d.why}; engine="ranger3d" worlds do not draw`);
+  }
   const cerxes = ensureCerxes();
   copy(cerxes.runtime, path.join(distDir, "cerxes-runtime.js"));
   copy(cerxes.wasi, path.join(distDir, "cerxes-wasi.js"));

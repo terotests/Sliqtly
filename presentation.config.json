@@ -31,6 +31,10 @@
     "url": "https://github.com/terotests/DesignViewer",
     "ref": "main"
   },
+  "ranger3d": {
+    "url": "https://github.com/terotests/Ranger3D",
+    "ref": "85a33931166c928fac953bed40b1db1f7ec90d04"
+  },
   "componentengine": {
     "url": "https://github.com/terotests/componentengine",
     "ref": "main"

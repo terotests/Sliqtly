@@ -50,6 +50,33 @@ const scriptDeck = fs.readFileSync(path.join(root, "scripts", "fixtures", "view-
 // the same with a 3-D world (allow: 3d, <scene3d>): an orange box
 const WORLD_ID = "WorldFixture1";
 const worldDeck = fs.readFileSync(path.join(root, "scripts", "fixtures", "view-app3d.json"));
+// the same orange box drawn by Ranger3D (<scene3d engine="ranger3d">,
+// web/ranger3d.js) with React Three Fiber's names, under the scene graph's
+// sun with shadows and a floor added as an rg.three command
+const R3D_ID = "R3dFixture1";
+const r3dDeck = (() => {
+  const d = JSON.parse(String(worldDeck));
+  d.deck.plays[0].text = `let t = 0;
+function tick(dt: number) { t += dt; }
+function view() {
+  return (
+    <scene3d engine="ranger3d" shadows>
+      <perspectiveCamera position={[0, 1.5, 6]} fov={40} lookAt={[0, 0, 0]} />
+      <ambientLight intensity={0.6} />
+      <directionalLight position={[3, 6, 4]} intensity={1} />
+      <group rotation={[0, t * 0.4, 0]}>
+        <mesh name="box">
+          <boxGeometry args={[2.4, 1.6, 1]} />
+          <meshLambertMaterial color="#e8741e" />
+        </mesh>
+      </group>
+      <three op="light" id="sun" type="directional" x={3} y={6} z={4} intensity={1} />
+      <three op="add" id="floor" shape="box" size={[8, 0.1, 6]} y={-1} color="#8899aa" />
+    </scene3d>
+  );
+}`;
+  return JSON.stringify(d);
+})();
 // a world that reads the deck's .gltf (<SliqGltf src="data/m.gltf">): the
 // orange box Sliqtly exported, served beside it
 // (mcp-go/render3d_test.go TestSliqGltfReadsTheDecksModel writes both)
@@ -174,7 +201,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (rel.startsWith("/api/view/")) {
-    const answers = { [ID]: deck, [APP_ID]: appDeck, [WORLD_ID]: worldDeck, [SCRIPT_ID]: scriptDeck, [GLTF_ID]: gltfDeck, [GLB_ID]: glbDeck, [THREE_ID]: threeDeck, [NOSEL_ID]: noSelDeck, [LINKS_ID]: linksDeck, [OTHER_ID]: deck };
+    const answers = { [ID]: deck, [APP_ID]: appDeck, [WORLD_ID]: worldDeck, [R3D_ID]: r3dDeck, [SCRIPT_ID]: scriptDeck, [GLTF_ID]: gltfDeck, [GLB_ID]: glbDeck, [THREE_ID]: threeDeck, [NOSEL_ID]: noSelDeck, [LINKS_ID]: linksDeck, [OTHER_ID]: deck };
     const found = answers[rel.slice("/api/view/".length)];
     res.writeHead(found ? 200 : 404, { "content-type": "application/json", "access-control-allow-origin": "*" });
     res.end(found || '{"error":"This shared presentation was not found."}');
@@ -665,6 +692,14 @@ try {
   let orangeAt = 0;
   for (let i = 0; i < 40 && (orangeAt = await orange(page)) < 100; i++) await page.waitForTimeout(250);
   if (orangeAt < 100) fail(`the program's 3-D world was not drawn (${orangeAt} orange pixels)`);
+  await page.close();
+
+  // the same box drawn by Ranger3D (rg3d.wasm, r3d.js)
+  page = await open("/s/" + R3D_ID);
+  await page.waitForFunction(() => !document.getElementById("viewBar").hidden, null, { timeout: 15000 });
+  let r3dAt = 0;
+  for (let i = 0; i < 40 && (r3dAt = await orange(page)) < 100; i++) await page.waitForTimeout(250);
+  if (r3dAt < 100) fail(`the engine="ranger3d" world was not drawn (${r3dAt} orange pixels)`);
   await page.close();
 
   // the same box read from the deck's .gltf (web/three3d.js readFile)
