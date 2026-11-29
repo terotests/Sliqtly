@@ -39,6 +39,12 @@ function sameBuild(name) {
   return !want || !got || want === got;
 }
 
+// A file beside the modules (a module or a .wasm loaded on demand): its URL
+// with the build's stamp; in a preview, relative to the page.
+export function siteUrl(name) {
+  return besideUs(name) || besidePage(name);
+}
+
 // A classic script beside the modules, run once its promise resolves.
 export function loadScript(name) {
   const src = besideUs(name) || besidePage(name);

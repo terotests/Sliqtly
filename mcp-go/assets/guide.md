@@ -1269,6 +1269,34 @@ allow: deck.data, slide.nav # what it may ask of the deck (optional)
     dx, dy, dz)`, `GLTFModel("data/x.gltf")`, `OrbitControls`), `tick(dt)`
     moves it (dt in milliseconds); no `view()`. It is drawn as Ranger draws
     it (`<scene3d legacy ambient={0}>`: no colour management, no slide light).
+    `<scene3d engine="ranger3d">` draws the world with Ranger3D, the GPU
+    engine of Sliqtly Games: the same React Three Fiber children, plus
+    `capsule|circle|ring|tetrahedron|octahedron|icosahedron|`
+    `dodecahedronGeometry`, `<spotLight angle penumbra>`,
+    `<hemisphereLight>`, `<fog attach="fog" args={[colour, near, far]} />`
+    and `<meshToonMaterial color outline />` (a cartoon look with an
+    outline). `<SliqGltf src clip={0} time={t} />` plays the model's
+    animation number `clip` at `time` seconds (skinned models move).
+    `<scene3d engine="ranger3d" shadows>` turns on the sun's shadows, and
+    `<three op="…" …/>` children add objects to its scene graph, which
+    casts and takes those shadows and has effects the meshes do not:
+    `<three op="light" id="sun" type="directional" x={3} y={6} z={4}
+    intensity={1} />`, `<three op="add" id="floor" shape="box"
+    size={[8, 0.1, 6]} y={-1} color="#8899aa" />` (shapes `box`, `sphere`,
+    `cylinder`, `cone`, `plane`, `torus`, `dome`, `prism`, `roof`, `star`;
+    `x y z`, `rx ry rz`, `size`, `color`, `opacity`),
+    and GPU particles: `<three op="add" id="dust" shape="particles"
+    count={400} box={[4, 2, 4]} size={[0.03, 0.08]} color="#ffd27a" />`
+    (a field that fills `box` round `x y z`; `mode="stream"` with `dir`,
+    `spread`, `speed={[1, 2]}`, `life={[1, 2]}` makes a fountain;
+    `blend="add"` adds light only to what the world itself drew, so over
+    the slide's background it does not show). Give each its
+    `id`; changing a prop in `tick` moves that object, a `<three>` left out
+    removes it. The world stays in its element's box (as `fit="box"`), and
+    the perspective camera is used by both. Planets (`shape: "planet"`) are
+    not drawn yet. `render_slide` and the server's exports draw its meshes
+    with the default engine and leave the `<three>` objects out; the
+    editor, the viewer and the editor's exports draw all of it.
     Animate by changing props in `tick`; only what changed is redrawn.
     Unknown tags and props are reported with create/update. Example:
     `<mesh position={[0, 1, 0]} rotation={[0, a, 0]}><torusKnotGeometry

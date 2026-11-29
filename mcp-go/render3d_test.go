@@ -437,3 +437,52 @@ func glbOf(t *testing.T, gltf string) []byte {
 	out = binary.LittleEndian.AppendUint32(out, 0x004e4942)
 	return append(out, bin...)
 }
+
+// A <scene3d engine="ranger3d"> (drawn by Ranger3D in the browser) is drawn
+// here with the default engine: its meshes are on the slide, and its
+// <three> commands, Ranger3D's own tags and props raise no warnings.
+func TestRanger3DWorldDrawsAndIsNotWarnedAbout(t *testing.T) {
+	if _, err := os.Stat("../web/dist/cerxes.wasm"); err != nil {
+		t.Skip("no web/dist/cerxes.wasm (npm run build with Rust's wasm32-wasip1 target)")
+	}
+	t.Setenv("SLIQTLY_CERXES_DIR", "../web/dist")
+	cerxes = cerxesEngine{}
+	defer func() { cerxes = cerxesEngine{} }()
+	f := fakeFirebase()
+	s := start(t, withSignIn(testEnv(&f, nil)), signIn(f))
+	defer s.close()
+	md := "# B\n\n## Play\n\n```app\nsrc: apps/w.tsx\nsize: 480x270\nallow: 3d\n```\n"
+	prog := "function view() {\n  return (\n    <scene3d engine=\"ranger3d\" shadows>\n" +
+		"      <perspectiveCamera position={[0, 0, 3]} />\n" +
+		"      <mesh name=\"crate\"><boxGeometry args={[3, 3, 3]} /><meshBasicMaterial color=\"#e8741e\" /></mesh>\n" +
+		"      <mesh position={[5, 0, 0]}><capsuleGeometry args={[0.5, 1]} /><meshToonMaterial color=\"#3366ff\" outline={2} /></mesh>\n" +
+		"      <three op=\"add\" id=\"floor\" shape=\"box\" size={[8, 0.1, 6]} y={-2} color=\"#8899aa\" />\n" +
+		"    </scene3d>\n  );\n}\n"
+	r := call(t, s, "create_presentation", map[string]any{"title": "R", "markdown": md,
+		"files": []any{map[string]any{"name": "w.tsx", "text": prog}}})
+	if r.IsError {
+		t.Fatal(textOf(r))
+	}
+	text := textOf(r)
+	for _, bad := range []string{"<three>", "capsuleGeometry", "meshToonMaterial", "outline"} {
+		if strings.Contains(text, bad) {
+			t.Errorf("the result warns about %s:\n%s", bad, text)
+		}
+	}
+	id := sc(r)["deck_id"].(string)
+	shot := call(t, s, "render_slide", map[string]any{"deck_id": id, "slide": 2})
+	img := decodeJPEG(t, shot)
+	n := 0
+	b := img.Bounds()
+	for y := b.Min.Y; y < b.Max.Y; y += 2 {
+		for x := b.Min.X; x < b.Max.X; x += 2 {
+			cr, cg, cb, _ := img.At(x, y).RGBA()
+			if cr>>8 > 200 && cg>>8 > 80 && cg>>8 < 160 && cb>>8 < 70 {
+				n++
+			}
+		}
+	}
+	if n < 100 {
+		t.Errorf("the world's box is not on the slide (%d orange pixels)", n)
+	}
+}
