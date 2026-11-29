@@ -36,6 +36,7 @@ export function createRanger3d({ readFile, toast }) {
         r3d = await mod.loadRanger3D(siteUrl("rg3d.wasm"), { canvas });
       })().catch((e) => {
         failed = "Ranger3D did not start: " + String((e && e.message) || e);
+        console.error(failed);
         if (toast) toast(failed);
       });
     }

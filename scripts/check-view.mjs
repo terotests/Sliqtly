@@ -698,8 +698,12 @@ try {
   page = await open("/s/" + R3D_ID);
   await page.waitForFunction(() => !document.getElementById("viewBar").hidden, null, { timeout: 15000 });
   let r3dAt = 0;
-  for (let i = 0; i < 40 && (r3dAt = await orange(page)) < 100; i++) await page.waitForTimeout(250);
-  if (r3dAt < 100) fail(`the engine="ranger3d" world was not drawn (${r3dAt} orange pixels)`);
+  // rg_gl's shaders compile slowly in SwiftShader on a small CI machine
+  for (let i = 0; i < 120 && (r3dAt = await orange(page)) < 100; i++) await page.waitForTimeout(250);
+  if (r3dAt < 100) {
+    const gl2 = await page.evaluate(() => { const g = document.createElement("canvas").getContext("webgl2"); return g ? g.getParameter(g.RENDERER) : "no WebGL2"; });
+    fail(`the engine="ranger3d" world was not drawn (${r3dAt} orange pixels, ${gl2})`);
+  }
   await page.close();
 
   // the same box read from the deck's .gltf (web/three3d.js readFile)
