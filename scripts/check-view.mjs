@@ -704,6 +704,33 @@ try {
     const gl2 = await page.evaluate(() => { const g = document.createElement("canvas").getContext("webgl2"); return g ? g.getParameter(g.RENDERER) : "no WebGL2"; });
     fail(`the engine="ranger3d" world was not drawn (${r3dAt} orange pixels, ${gl2})`);
   }
+  // …in its program's box: its picture is the box's, not stretched over the
+  // whole slide (src/PresPlay.rgr keeps a ranger3d world to its element). The
+  // box is a third of the box's height; stretched over the slide it was
+  // over half of it.
+  const r3dRows = await page.evaluate(() => {
+    const c = document.getElementById("c");
+    const g = document.createElement("canvas");
+    g.width = 128;
+    g.height = 72;
+    const x = g.getContext("2d");
+    x.drawImage(c, 0, 0, 128, 72);
+    const d = x.getImageData(0, 0, 128, 72).data;
+    let top = 72, bottom = -1;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 150 && d[i + 1] > 50 && d[i + 1] < 160 && d[i + 2] < 90) {
+        const y = Math.floor(i / 4 / 128);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+    }
+    // the stage's slide in the canvas: 16:9, letterboxed
+    const sh = Math.min(72, (128 * 9) / 16);
+    return { rows: bottom - top + 1, sh };
+  });
+  // the program's box (scripts/fixtures/view-app3d.json): 312 of the slide's 540
+  const boxRows = (312 / 540) * r3dRows.sh;
+  if (r3dRows.rows > boxRows * 0.5) fail(`the engine="ranger3d" world is not kept to its box (${r3dRows.rows} rows of orange, its box ${boxRows.toFixed(1)})`);
   await page.close();
 
   // the same box read from the deck's .gltf (web/three3d.js readFile)

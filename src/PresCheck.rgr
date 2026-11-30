@@ -10407,6 +10407,23 @@ class PresCheck {
         def sc:PresPlayScene (itemAt view.scenes 0)
         this.ok((sc.src == "three:apps/w.tsx#1:1") ("worlds: named after the program, got " + sc.src))
         this.ok((sc.el.src == sc.src) "worlds: the element shows that picture")
+        ; a Ranger3D world's picture is its box's (web/ranger3d.js): it is
+        ; drawn there, never stretched over the whole slide
+        def r3view:PresPlayView (new PresPlayView())
+        r3view.key = "apps/r3.tsx#1"
+        r3view.allow3d = true
+        r3view.width = 200.0
+        r3view.height = 100.0
+        r3view.slideW = deck.pageW
+        r3view.slideH = deck.pageH
+        r3view.setTree((PresCheck.replaceOnce(tree "\"t\":\"scene3d\"," "\"t\":\"scene3d\",\"a\":{\"engine\":\"ranger3d\"},")))
+        this.ok(((array_length r3view.scenes) == 1) "worlds: a ranger3d <scene3d> is a world")
+        if ((array_length r3view.scenes) == 1) {
+            def r3got:JVal (r3view.scenesIn(100.0 50.0 400.0 200.0))
+            def r3sc:JVal (r3got.at(0))
+            this.ok(((r3sc.get("clip")).asBool(false)) "worlds: a ranger3d world keeps to its element's box (its picture is the box's)")
+            this.ok(((fabs (((r3sc.get("w")).asNum(0.0)) - 200.0)) < 0.01) ("worlds: …the box of its element, got w " + (to_string ((r3sc.get("w")).asNum(0.0)))))
+        }
         def f0:EVGDisplayList (PresTimeline.finalFrame(deck 0))
         def drawn:int 0
         def firstAt:int -1
