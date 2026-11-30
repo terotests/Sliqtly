@@ -237,8 +237,15 @@ export function createThree3d({ app, pictures, imageChanged, slidePicture, scale
     r3.keepOnly(theirs.map((s) => s.src));
     lastJson = json;
     tick.k = k;
+    // A world's picture stays the same canvas while the deck is open, also
+    // when its slide is left: the painter keeps one texture per picture
+    // object, and the slide strip's thumbnails are lists built once that
+    // hold that texture. A new canvas for the same world (it was dropped
+    // here on leaving the slide) made the painter delete the old texture,
+    // and every thumbnail still holding it drew whatever texture was bound
+    // last: one world's picture in every program's box. The pictures map
+    // holds the canvases anyway; reset() lets them go with the deck.
     const keys = list.map((s) => s.src);
-    for (const src of [...own.keys()]) if (!keys.includes(src)) own.delete(src);
     for (const src of [...said.keys()]) if (!keys.includes(src)) said.delete(src);
     return changed;
   }

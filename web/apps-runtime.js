@@ -47,11 +47,16 @@ var __slide = {
   build: function () { __asks.push({ k: "slide.step" }); }
 };
 // the names a program uses; the runtime keeps its own (__deck, __slide),
-// so a program's own const slide = … does not take them from it
-var deck = __deck;
-var slide = __slide;
+// so a program's own const slide = … does not take them from it. They are
+// properties of the global object, not var or function declarations: a
+// script's let / const / class (and an import, which is one) of a name the
+// global scope declared with var or function is a SyntaxError, so a
+// program's import { presentation } from "Sliqtly" or its own const slide
+// would not load. A property is shadowed as a browser's window.name is.
+globalThis.deck = __deck;
+globalThis.slide = __slide;
 var __UNITLESS = { opacity: 1, zIndex: 1, flex: 1, fontWeight: 1, lineHeight: 1 };
-function el(sel) {
+globalThis.el = function el(sel) {
   sel = String(sel);
   return {
     style: function (s) {
@@ -68,18 +73,18 @@ function el(sel) {
     hide: function () { __asks.push({ k: "el.hide", sel: sel }); return this; },
     reset: function () { __asks.push({ k: "el.reset", sel: sel }); return this; }
   };
-}
+};
 // Sliqtly's own 3-D pieces beside Three's (allow: 3d, src/Pres3DTree.rgr):
 // a component per piece, an element the world reads.
-function SliqRod(p) { return __jsx("sliqRod", p); }
-function SliqGltf(p) { return __jsx("sliqGltf", p); }
-var machine = {
+globalThis.SliqRod = function SliqRod(p) { return __jsx("sliqRod", p); };
+globalThis.SliqGltf = function SliqGltf(p) { return __jsx("sliqGltf", p); };
+globalThis.machine = {
   state: "",
   send: function (event, data) { __asks.push({ k: "machine.send", event: String(event), data: data === undefined ? null : data }); }
 };
 // Sounds the page synthesizes (web/sound.js): a preset by name, or parts
 // of one's own; the page plays them with the frame (allow: sound).
-var sound = {
+globalThis.sound = {
   play: function (what) {
     if (typeof what === "string") __asks.push({ k: "sound.play", name: what });
     else if (Array.isArray(what)) __asks.push({ k: "sound.play", parts: what });
@@ -98,7 +103,7 @@ Object.defineProperty(__activeSlide, "step", { enumerable: true, get: function (
 Object.defineProperty(__activeSlide, "from", { enumerable: true, get: function () { return __slide.from || 0; } });
 Object.defineProperty(__activeSlide, "presenting", { enumerable: true, get: function () { return __slide.presenting; } });
 __activeSlide.build = function () { __slide.build(); };
-var presentation = {
+globalThis.presentation = {
   activeSlide: __activeSlide,
   next: function () { __slide.next(); },
   prev: function () { __slide.prev(); },

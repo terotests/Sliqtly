@@ -223,7 +223,11 @@ class PresPlayView {
                 sc.el = el
                 el.src = sc.src
                 if (a.isObj()) {
-                    sc.boxed = (((a.get("fit")).asStr("")) == "box")
+                    ; Ranger3D (engine="ranger3d", web/ranger3d.js) draws its
+                    ; world into the element's box only: its picture is the
+                    ; box's, never the whole slide's
+                    def engine:string (to_lowercase (trim ((a.get("engine")).asStr(""))))
+                    sc.boxed = ((((a.get("fit")).asStr("")) == "box") || (engine == "ranger3d"))
                     sc.keep = (((a.get("focus")).asStr("")) == "keep")
                 }
                 push scenes sc

@@ -8000,6 +8000,43 @@ try {
     await pg.close();
   }
 
+  // Ranger3D worlds and the slide strip: a world's picture keeps its canvas
+  // when its slide is left, so the texture the strip's cached thumbnails
+  // hold is never deleted under them (a deleted one drew whatever texture
+  // was bound last: one world in every thumbnail)
+  {
+    const pg = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    await pg.addInitScript(() => {
+      window.__deadBinds = 0;
+      const P = WebGL2RenderingContext.prototype;
+      const bind = P.bindTexture, del = P.deleteTexture;
+      const dead = new WeakSet();
+      P.deleteTexture = function (t) { if (t) dead.add(t); return del.call(this, t); };
+      P.bindTexture = function (k, t) { if (t && dead.has(t)) window.__deadBinds += 1; return bind.call(this, k, t); };
+    });
+    await pg.goto(url);
+    await pg.waitForFunction(() => window.__pageStarted === true, null, { timeout: 90000 });
+    const world = (c) => `let t = 0; function tick(dt) { t += dt; } function view() { return (<scene3d engine="ranger3d"><perspectiveCamera position={[0, 0, 5]} fov={40} lookAt={[0, 0, 0]} /><ambientLight intensity={1} /><mesh rotation={[0, t, 0]}><boxGeometry args={[3, 2, 1]} /><meshBasicMaterial color="${c}" /></mesh></scene3d>); }`;
+    await pg.evaluate(([r, b]) => {
+      const a = window.__app;
+      a.setSource("# Red\n\n```app\nsrc: apps/red.tsx\nsize: 320x180\nallow: 3d\n```\n\n## Blue\n\n```app\nsrc: apps/blue.tsx\nsize: 320x180\nallow: 3d\n```\n");
+      a.setChartData("apps/red.tsx", r);
+      a.setChartData("apps/blue.tsx", b);
+      a.selectSlide(0);
+    }, [world("#ff0000"), world("#0000ff")]);
+    const drawn = () => pg.evaluate(() => JSON.parse(window.__app.playScenesJson()).length > 0);
+    await pg.waitForFunction(() => JSON.parse(window.__app.playScenesJson()).length > 0, null, { timeout: 60000 }).catch(() => {});
+    await pg.waitForTimeout(4000);
+    const first = await drawn();
+    await pg.evaluate(() => window.__app.selectSlide(1));
+    await pg.waitForTimeout(4000);
+    await pg.evaluate(() => window.__app.selectSlide(0));
+    await pg.waitForTimeout(4000);
+    const dead = await pg.evaluate(() => window.__deadBinds);
+    await pg.close();
+    check("ranger3d worlds: back on a world's slide, no thumbnail draws with a deleted texture", first && dead === 0, JSON.stringify({ first, dead }));
+  }
+
   // the interface in another language: ?lang=fi, the canvas bar and the page alike
   const pageFi = await browser.newPage({ viewport: { width: 1200, height: 760 } });
   await pageFi.goto(url + "?lang=fi&sample=talous");

@@ -65,8 +65,9 @@ var __input = {
   }
 };
 // (a script's own const env = … keeps the runtime's: __env, __input)
-var env = __env;
-var input = __input;
+// (properties of the global object, as the deck runtime's names)
+globalThis.env = __env;
+globalThis.input = __input;
 var __PROPS = { x: 1, y: 1, scale: 1, scaleX: 1, scaleY: 1, rotate: 1, skew: 1, origin: 1, opacity: 1, visible: 1, color: 1, fill: 1, stroke: 1, z: 1, clip: 1 };
 var __saidKeys = {};
 // counts the entity trees the page sent: what is laid out against the boxes
@@ -114,8 +115,8 @@ function __old(name, now) {
   __saidOld[name] = true;
   console.log(name + "() is the old form: import { presentation } from \"Sliqtly\" and use presentation.activeSlide." + now);
 }
-function find(sel) { __old("find", "find(…)"); return __find(sel, null); }
-function tree() { __old("tree", "tree()"); return __ents[0] || null; }
+globalThis.find = function find(sel) { __old("find", "find(…)"); return __find(sel, null); };
+globalThis.tree = function tree() { __old("tree", "tree()"); return __ents[0] || null; };
 
 // An array of entities that sets, resets and removes them all at once.
 function __list(a) {
@@ -204,7 +205,7 @@ __Added.prototype.remove = function () {
 };
 __Added.prototype.reset = __Added.prototype.remove;
 
-function add(kind, p) { __old("add", "add(…)"); return __add(kind, p); }
+globalThis.add = function add(kind, p) { __old("add", "add(…)"); return __add(kind, p); };
 function __add(kind, p) {
   var a = new __Added(String(kind), p);
   __adds.push(a);
