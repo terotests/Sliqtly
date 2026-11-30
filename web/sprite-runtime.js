@@ -65,7 +65,7 @@ function __sheetOf(name, d) {
   };
 }
 
-var sprites = {
+globalThis.sprites = {
   sheet: function (name, d) {
     __sheets[String(name)] = __sheetOf(String(name), d);
     return sprites;
