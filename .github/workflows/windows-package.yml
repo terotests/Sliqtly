@@ -7,7 +7,7 @@ name: Windows package
 
 on:
   pull_request:
-    paths: ["mcp-go/packaging/windows/**", "mcp-go/*windows*.go", "mcp-go/service*.go", "mcp-go/envfile.go", "mcp-go/ifkind*.go", "mcp-go/diskfree*.go", "mcp-go/lock*.go", "mcp-go/main.go", ".github/workflows/windows-package.yml"]
+    paths: ["mcp-go/packaging/windows/**", "mcp-go/*windows*.go", "mcp-go/service*.go", "mcp-go/envfile.go", "mcp-go/ifkind*.go", "mcp-go/diskfree*.go", "mcp-go/lock*.go", "mcp-go/main.go", "mcp-go/webmime*.go", ".github/workflows/windows-package.yml"]
   workflow_dispatch:
 
 permissions:
@@ -88,7 +88,7 @@ jobs:
       - name: The server's Windows tests on Windows
         run: |
           tar -xzf dist/windows_amd64/built-files.tgz -C ..
-          ./dist/windows_amd64/server-test.exe '-test.v' '-test.run=^(TestParseEnvFile|TestLoadEnvFileKeepsSet|TestServiceDefaults|TestServiceFolders|TestWindowsKind|TestDiskSpaceWindows|TestInterfaceKindsWindows|TestCommandLine|TestServiceRunOutsideTheManager|TestHardwarePorts)$'
+          ./dist/windows_amd64/server-test.exe '-test.v' '-test.run=^(TestParseEnvFile|TestLoadEnvFileKeepsSet|TestServiceDefaults|TestServiceFolders|TestWindowsKind|TestDiskSpaceWindows|TestInterfaceKindsWindows|TestCommandLine|TestServiceRunOutsideTheManager|TestHardwarePorts|TestWebTypes)$'
   msi:
     needs: build
     runs-on: windows-latest

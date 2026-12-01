@@ -44,6 +44,11 @@ function Mcp($body, $token) {
   Invoke-WebRequest http://localhost:8080/mcp -Method Post -ContentType "application/json" -Headers $h -Body $body -SkipHttpErrorCheck
 }
 
+# a computer whose registry says text/plain for .mjs, as one with some
+# programs installed does: the browser would refuse the editor's modules
+New-Item "HKLM:\SOFTWARE\Classes\.mjs" -Force | Out-Null
+Set-ItemProperty "HKLM:\SOFTWARE\Classes\.mjs" "Content Type" "text/plain"
+
 Msiexec "/i" $Msi "install.log"
 Check ((Get-Service Sliqtly).Status -eq "Running") "service running"
 $cfg = Get-CimInstance Win32_Service -Filter "Name='Sliqtly'"
@@ -70,6 +75,8 @@ $page = Invoke-WebRequest "http://localhost:8080/s/$($deck)?token=$token" -SkipH
 Check ($page.StatusCode -eq 200) "player page"
 $editor = Invoke-WebRequest "http://localhost:8080/s/$($deck)?edit&token=$token" -SkipHttpErrorCheck
 Check ($editor.StatusCode -eq 200) "editor page"
+$mjs = Invoke-WebRequest http://localhost:8080/rangerdiff.mjs -Headers @{ Authorization = "Bearer $token" } -SkipHttpErrorCheck
+Check ($mjs.StatusCode -eq 200 -and $mjs.Headers["Content-Type"] -match "^text/javascript") "a module script is JavaScript, whatever the registry says ($($mjs.Headers["Content-Type"]))"
 
 # stop waits for the server to end; the deck is there after a start
 & $exe service restart
