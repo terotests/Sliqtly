@@ -27,9 +27,14 @@ function Msiexec($verb, $file, $logName) {
     throw "msiexec $verb $($file): exit $($p.ExitCode)"
   }
 }
-function WaitPort {
+# the port answers while the data folder is still being opened (503
+# "maintenance", localstatus.go): ready is /api/status saying so
+function WaitReady {
   for ($i = 0; $i -lt 60; $i++) {
-    try { Invoke-WebRequest http://localhost:8080/ -SkipHttpErrorCheck -TimeoutSec 2 | Out-Null; return $true } catch { Start-Sleep 1 }
+    try {
+      if ((Invoke-RestMethod http://localhost:8080/api/status -TimeoutSec 2).state -eq "ready") { return $true }
+    } catch {}
+    Start-Sleep 1
   }
   return $false
 }
@@ -45,7 +50,7 @@ $cfg = Get-CimInstance Win32_Service -Filter "Name='Sliqtly'"
 Check ($cfg.StartName -eq "NT SERVICE\Sliqtly") "runs as NT SERVICE\Sliqtly ($($cfg.StartName))"
 Check ($cfg.StartMode -eq "Auto") "starts with Windows"
 Check (Test-Path (Join-Path $home_ "sliqtly.env")) "settings file written"
-Check (WaitPort) "port 8080 answers"
+Check (WaitReady) "port 8080 answers, ready"
 $tokenFile = Join-Path $home_ "data\access-token"
 Check (Test-Path $tokenFile) "access token made"
 $token = (Get-Content $tokenFile -Raw).Trim()
@@ -70,7 +75,7 @@ Check ($editor.StatusCode -eq 200) "editor page"
 & $exe service restart
 Check ($LASTEXITCODE -eq 0) "service restart"
 Check ((Get-Content $log -Raw) -match "stopped") "the server stopped cleanly"
-Check (WaitPort) "port answers after the restart"
+Check (WaitReady) "ready after the restart"
 $get = Mcp ('{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_presentation","arguments":{"deck_id":"' + $deck + '"}}}') $token
 Check ($get.Content -match "Smoke") "the deck kept over a restart"
 
@@ -82,7 +87,7 @@ Check ((Get-Service Sliqtly).Status -eq "Running") "service running after the up
 $products = Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object DisplayName -eq "Sliqtly server"
 Check (@($products).Count -eq 1) "one Sliqtly server installed after the upgrade"
 Check ((Get-Content (Join-Path $home_ "sliqtly.env") -Raw) -match "SLIQTLY_MAX_FILE_MB=60") "settings kept"
-Check (WaitPort) "port answers after the upgrade"
+Check (WaitReady) "ready after the upgrade"
 Check ((Get-Content $tokenFile -Raw).Trim() -eq $token) "token kept"
 $get = Mcp ('{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_presentation","arguments":{"deck_id":"' + $deck + '"}}}') $token
 Check ($get.Content -match "Smoke") "the deck kept over the upgrade"
