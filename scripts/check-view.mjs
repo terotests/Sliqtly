@@ -50,6 +50,33 @@ const scriptDeck = fs.readFileSync(path.join(root, "scripts", "fixtures", "view-
 // the same with a 3-D world (allow: 3d, <scene3d>): an orange box
 const WORLD_ID = "WorldFixture1";
 const worldDeck = fs.readFileSync(path.join(root, "scripts", "fixtures", "view-app3d.json"));
+// the same orange box drawn by Ranger3D (<scene3d engine="ranger3d">,
+// web/ranger3d.js) with React Three Fiber's names, under the scene graph's
+// sun with shadows and a floor added as an rg.three command
+const R3D_ID = "R3dFixture1";
+const r3dDeck = (() => {
+  const d = JSON.parse(String(worldDeck));
+  d.deck.plays[0].text = `let t = 0;
+function tick(dt: number) { t += dt; }
+function view() {
+  return (
+    <scene3d engine="ranger3d" shadows>
+      <perspectiveCamera position={[0, 1.5, 6]} fov={40} lookAt={[0, 0, 0]} />
+      <ambientLight intensity={0.6} />
+      <directionalLight position={[3, 6, 4]} intensity={1} />
+      <group rotation={[0, t * 0.4, 0]}>
+        <mesh name="box">
+          <boxGeometry args={[2.4, 1.6, 1]} />
+          <meshLambertMaterial color="#e8741e" />
+        </mesh>
+      </group>
+      <three op="light" id="sun" type="directional" x={3} y={6} z={4} intensity={1} />
+      <three op="add" id="floor" shape="box" size={[8, 0.1, 6]} y={-1} color="#8899aa" />
+    </scene3d>
+  );
+}`;
+  return JSON.stringify(d);
+})();
 // a world that reads the deck's .gltf (<SliqGltf src="data/m.gltf">): the
 // orange box Sliqtly exported, served beside it
 // (mcp-go/render3d_test.go TestSliqGltfReadsTheDecksModel writes both)
@@ -174,7 +201,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (rel.startsWith("/api/view/")) {
-    const answers = { [ID]: deck, [APP_ID]: appDeck, [WORLD_ID]: worldDeck, [SCRIPT_ID]: scriptDeck, [GLTF_ID]: gltfDeck, [GLB_ID]: glbDeck, [THREE_ID]: threeDeck, [NOSEL_ID]: noSelDeck, [LINKS_ID]: linksDeck, [OTHER_ID]: deck };
+    const answers = { [ID]: deck, [APP_ID]: appDeck, [WORLD_ID]: worldDeck, [R3D_ID]: r3dDeck, [SCRIPT_ID]: scriptDeck, [GLTF_ID]: gltfDeck, [GLB_ID]: glbDeck, [THREE_ID]: threeDeck, [NOSEL_ID]: noSelDeck, [LINKS_ID]: linksDeck, [OTHER_ID]: deck };
     const found = answers[rel.slice("/api/view/".length)];
     res.writeHead(found ? 200 : 404, { "content-type": "application/json", "access-control-allow-origin": "*" });
     res.end(found || '{"error":"This shared presentation was not found."}');
@@ -193,6 +220,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (rel === "/main/admin") rel = "/main/admin.html";
+  if (rel === "/slides") rel = "/slides.html";
   if (rel === "/" || rel.startsWith("/s/")) rel = "/index.html";
   if (rel.startsWith("/r/")) rel = "/play.html";
   const file = path.join(viewDir, rel);
@@ -336,9 +364,18 @@ try {
     await rp.waitForTimeout(1500);
     if ((await look()) === held) fail("Space did not play the recording's next step");
     if ((await count()) !== `3 / ${recN}`) fail("Space at a build step left the slide");
+    // ← takes the build step back: the slide as it held before it
     await rp.keyboard.press("ArrowLeft");
-    await rp.waitForTimeout(100);
+    await rp.waitForTimeout(300);
+    if ((await count()) !== `3 / ${recN}`) fail("← after a build step left the slide");
+    if ((await look()) !== held) fail("← did not take the recording's build step back");
+    // ← with no step shown: the slide before, shown whole and still
+    await rp.keyboard.press("ArrowLeft");
+    await rp.waitForTimeout(300);
     if ((await count()) !== `2 / ${recN}`) fail("← in the light player did not go back a slide");
+    const back2 = await look();
+    await rp.waitForTimeout(600);
+    if ((await look()) !== back2) fail("← landed on the slide before still moving, not whole");
     await rp.keyboard.press("a");
     await rp.waitForFunction((n) => document.getElementById("pCount").textContent === `4 / ${n}`, recN, { timeout: 15000 }).catch(() => fail("A (play it all) did not go on to slide 4"));
     await rp.close();
@@ -657,6 +694,45 @@ try {
   if (orangeAt < 100) fail(`the program's 3-D world was not drawn (${orangeAt} orange pixels)`);
   await page.close();
 
+  // the same box drawn by Ranger3D (rg3d.wasm, r3d.js)
+  page = await open("/s/" + R3D_ID);
+  await page.waitForFunction(() => !document.getElementById("viewBar").hidden, null, { timeout: 15000 });
+  let r3dAt = 0;
+  // rg_gl's shaders compile slowly in SwiftShader on a small CI machine
+  for (let i = 0; i < 120 && (r3dAt = await orange(page)) < 100; i++) await page.waitForTimeout(250);
+  if (r3dAt < 100) {
+    const gl2 = await page.evaluate(() => { const g = document.createElement("canvas").getContext("webgl2"); return g ? g.getParameter(g.RENDERER) : "no WebGL2"; });
+    fail(`the engine="ranger3d" world was not drawn (${r3dAt} orange pixels, ${gl2})`);
+  }
+  // …in its program's box: its picture is the box's, not stretched over the
+  // whole slide (src/PresPlay.rgr keeps a ranger3d world to its element). The
+  // box is a third of the box's height; stretched over the slide it was
+  // over half of it.
+  const r3dRows = await page.evaluate(() => {
+    const c = document.getElementById("c");
+    const g = document.createElement("canvas");
+    g.width = 128;
+    g.height = 72;
+    const x = g.getContext("2d");
+    x.drawImage(c, 0, 0, 128, 72);
+    const d = x.getImageData(0, 0, 128, 72).data;
+    let top = 72, bottom = -1;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 150 && d[i + 1] > 50 && d[i + 1] < 160 && d[i + 2] < 90) {
+        const y = Math.floor(i / 4 / 128);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+    }
+    // the stage's slide in the canvas: 16:9, letterboxed
+    const sh = Math.min(72, (128 * 9) / 16);
+    return { rows: bottom - top + 1, sh };
+  });
+  // the program's box (scripts/fixtures/view-app3d.json): 312 of the slide's 540
+  const boxRows = (312 / 540) * r3dRows.sh;
+  if (r3dRows.rows > boxRows * 0.5) fail(`the engine="ranger3d" world is not kept to its box (${r3dRows.rows} rows of orange, its box ${boxRows.toFixed(1)})`);
+  await page.close();
+
   // the same box read from the deck's .gltf (web/three3d.js readFile)
   page = await open("/s/" + GLTF_ID);
   await page.waitForFunction(() => !document.getElementById("viewBar").hidden, null, { timeout: 15000 });
@@ -849,22 +925,42 @@ try {
   if (!(await page.evaluate(() => window.__pageStarted))) fail("a missing presentation does not count as started");
   await page.close();
 
-  // the front page: no editor; the MCP part, the way to the assistants'
-  // page and the feature list; no presentation's screen over it
+  // the front page: no editor; two tiles, Slides and Games, each a
+  // picture that loaded; no presentation's screen over it
   page = await open("/");
   await page.waitForTimeout(500);
-  const home = await page.evaluate(() => ({
-    connect: !!document.querySelector('.home a[href="/connect.html"]'),
-    mcp: !!document.getElementById("mcp"),
-    features: document.querySelectorAll("#features .features > div").length > 0,
+  const home = await page.evaluate(async () => ({
+    tiles: [...document.querySelectorAll(".home a.tile")].map((a) => a.getAttribute("href")),
+    pics: await Promise.all([...document.querySelectorAll(".home .tile .pic")].map(async (el) => {
+      const m = /url\("?([^")]+)"?\)/.exec(getComputedStyle(el).backgroundImage);
+      return !!m && (await fetch(m[1])).ok;
+    })),
     intro: getComputedStyle(document.getElementById("brandIntro")).display,
-    wide: document.documentElement.scrollWidth > window.innerWidth,
   }));
-  if (!home.connect || !home.mcp || !home.features) fail(`the front page lacks a part: ${JSON.stringify(home)}`);
+  if (home.tiles.join() !== "/slides,/games" || home.pics.length !== 2 || !home.pics.every(Boolean)) fail(`the front page lacks a tile or its picture: ${JSON.stringify(home)}`);
   if (home.intro !== "none") fail("the presentation's screen covers the front page");
   await page.setViewportSize({ width: 360, height: 740 });
   await page.waitForTimeout(200);
   if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) fail("the front page is wider than a phone");
+  await page.close();
+
+  // Sliqtly Slides' page (/slides): the way to the assistants' page and
+  // the use cases, each with its slide's picture
+  page = await open("/slides");
+  await page.waitForTimeout(300);
+  const slidesPage = await page.evaluate(async () => {
+    const pics = [...document.querySelectorAll(".case img")];
+    for (const i of pics) { i.loading = "eager"; await i.decode().catch(() => {}); }
+    return {
+      connect: !!document.querySelector('a[href="/connect.html"]'),
+      cases: pics.length,
+      loaded: pics.every((i) => i.naturalWidth > 0),
+    };
+  });
+  if (!slidesPage.connect || slidesPage.cases < 6 || !slidesPage.loaded) fail(`/slides lacks a part: ${JSON.stringify(slidesPage)}`);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.waitForTimeout(200);
+  if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) fail("/slides is wider than a phone");
   await page.close();
 
   // the owner's dashboard: signed out it asks for sign-in and shows no
@@ -913,4 +1009,4 @@ if (failures.length) {
   for (const f of failures) log(`FAIL ${f}`);
   process.exit(1);
 }
-log(`view   web/dist-view: ${slides} slides painted, a program and a script run, a 3-D world drawn (also from a .gltf and a .glb, from a ranger:three file and in the assistant's preview), the light player (/r/) played, a video there, keys, a pinch and a swipe, links, Export, 404, the front page and the dashboard`);
+log(`view   web/dist-view: ${slides} slides painted, a program and a script run, a 3-D world drawn (also from a .gltf and a .glb, from a ranger:three file and in the assistant's preview), the light player (/r/) played, a video there, keys, a pinch and a swipe, links, Export, 404, the front page, /slides and the dashboard`);

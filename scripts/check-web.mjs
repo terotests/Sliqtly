@@ -3670,7 +3670,7 @@ try {
     check("…File → Vault lists every presentation (ticked, none on) and the Demo Vault; its row turns it on",
       /✓/.test(vlt.names[0]) && /Demo Vault/.test(vlt.names[1]) && !/✓/.test(vlt.names[1]) && vlt.reqs.join() === "vault:use:demo", JSON.stringify(vlt));
     // the link rows (x-recweb, x-vidweb) only where the page hands out links
-    check("…File → Export lists .md, .pptx, .docx, .html, the player, .pdf, the images, the video and .zip, a line and Export to Clipboard ▸, and the zip row is the page's ZIP button", fx.kids.filter((k) => !k.startsWith("sep") && k !== "x-recweb" && k !== "x-vidweb").join() === "x-save,x-pptx,x-docx,x-html,x-player,x-pdf,x-png,x-pngAll,x-video,x-zip,x-clip" && fx.zip.includes("click:zip"), JSON.stringify(fx));
+    check("…File → Export lists .md, Slack canvas .md, .pptx, .docx, .html, the player, .pdf, the images, the video and .zip, a line and Export to Clipboard ▸, and the zip row is the page's ZIP button", fx.kids.filter((k) => !k.startsWith("sep") && k !== "x-recweb" && k !== "x-vidweb").join() === "x-save,x-slack,x-pptx,x-docx,x-html,x-player,x-pdf,x-png,x-pngAll,x-video,x-zip,x-clip" && fx.zip.includes("click:zip"), JSON.stringify(fx));
     check("…File → Delete presentation… is red and last, and asks first; Esc deletes nothing", fx.red && fx.last && fx.asked.includes("files:deletedeck") && fx.confirm && fx.okDanger && fx.closed && !fx.after.some((r) => r.startsWith("confirm:")), JSON.stringify(fx));
 
     // File → Recent: Browse all… first (the Files tab), a line, then the decks
@@ -7861,7 +7861,7 @@ try {
       window.__handleRequests();
       return { kids };
     });
-    check("Export to Clipboard ends with Full presentation", menu.kids.filter((k) => !k.startsWith("sep")).join() === "cp-imgSlide,cp-md,cp-mdc,cp-comments,cp-full", JSON.stringify(menu));
+    check("Export to Clipboard ends with Full presentation", menu.kids.filter((k) => !k.startsWith("sep")).join() === "cp-imgSlide,cp-md,cp-mdc,cp-comments,cp-slack,cp-slackMsg,cp-full", JSON.stringify(menu));
     let text = "";
     for (let i = 0; i < 20 && !text.includes("presentation,"); i++) {
       await A.page.waitForTimeout(300);
@@ -7998,6 +7998,43 @@ try {
     const keyed = await pg.evaluate(() => navigator.clipboard.readText().catch(() => ""));
     check("…the link selected in its field over the slide, Ctrl+C copies it", !!fld && keyed === link, JSON.stringify({ fld, keyed }));
     await pg.close();
+  }
+
+  // Ranger3D worlds and the slide strip: a world's picture keeps its canvas
+  // when its slide is left, so the texture the strip's cached thumbnails
+  // hold is never deleted under them (a deleted one drew whatever texture
+  // was bound last: one world in every thumbnail)
+  {
+    const pg = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    await pg.addInitScript(() => {
+      window.__deadBinds = 0;
+      const P = WebGL2RenderingContext.prototype;
+      const bind = P.bindTexture, del = P.deleteTexture;
+      const dead = new WeakSet();
+      P.deleteTexture = function (t) { if (t) dead.add(t); return del.call(this, t); };
+      P.bindTexture = function (k, t) { if (t && dead.has(t)) window.__deadBinds += 1; return bind.call(this, k, t); };
+    });
+    await pg.goto(url);
+    await pg.waitForFunction(() => window.__pageStarted === true, null, { timeout: 90000 });
+    const world = (c) => `let t = 0; function tick(dt) { t += dt; } function view() { return (<scene3d engine="ranger3d"><perspectiveCamera position={[0, 0, 5]} fov={40} lookAt={[0, 0, 0]} /><ambientLight intensity={1} /><mesh rotation={[0, t, 0]}><boxGeometry args={[3, 2, 1]} /><meshBasicMaterial color="${c}" /></mesh></scene3d>); }`;
+    await pg.evaluate(([r, b]) => {
+      const a = window.__app;
+      a.setSource("# Red\n\n```app\nsrc: apps/red.tsx\nsize: 320x180\nallow: 3d\n```\n\n## Blue\n\n```app\nsrc: apps/blue.tsx\nsize: 320x180\nallow: 3d\n```\n");
+      a.setChartData("apps/red.tsx", r);
+      a.setChartData("apps/blue.tsx", b);
+      a.selectSlide(0);
+    }, [world("#ff0000"), world("#0000ff")]);
+    const drawn = () => pg.evaluate(() => JSON.parse(window.__app.playScenesJson()).length > 0);
+    await pg.waitForFunction(() => JSON.parse(window.__app.playScenesJson()).length > 0, null, { timeout: 60000 }).catch(() => {});
+    await pg.waitForTimeout(4000);
+    const first = await drawn();
+    await pg.evaluate(() => window.__app.selectSlide(1));
+    await pg.waitForTimeout(4000);
+    await pg.evaluate(() => window.__app.selectSlide(0));
+    await pg.waitForTimeout(4000);
+    const dead = await pg.evaluate(() => window.__deadBinds);
+    await pg.close();
+    check("ranger3d worlds: back on a world's slide, no thumbnail draws with a deleted texture", first && dead === 0, JSON.stringify({ first, dead }));
   }
 
   // the interface in another language: ?lang=fi, the canvas bar and the page alike

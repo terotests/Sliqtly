@@ -693,6 +693,9 @@ async function sharedIndexOf(f) {
   if (f.status !== "ready") return "";
   const kept = sharedIndexes.get(f.id);
   if (kept && kept.updated === f.updated) return kept.json;
+  // read again (an edit, a new upload): the window's tiles were drawn from
+  // the file as it was, under keys that do not change with it
+  if (kept) dropFigmaThumbs(f.id);
   const json = JSON.stringify(await sharedIndex(f.id));
   sharedIndexes.set(f.id, { updated: f.updated, json });
   return json;
@@ -792,6 +795,10 @@ async function sharedRequest(r) {
 // The open file window's tiles: each screen or part drawn small by the
 // server and kept among the pictures under its key (not a deck's file).
 const figmaThumbBusy = new Set();
+function dropFigmaThumbs(fileId) {
+  const prefix = `/__figma-thumb/${fileId}/`;
+  for (const key of [...pictures.keys()]) if (key.startsWith(prefix)) pictures.delete(key);
+}
 function loadFigmaThumbs() {
   let list = [];
   try { list = JSON.parse(app.figmaThumbsJson() || "[]"); } catch (_) { return; }
@@ -2056,8 +2063,16 @@ async function showTopic(room, rows, folders = []) {
     }),
   }));
   const here = presenceSummary(...rows.map((r) => presence.get(presenceId(r.id))));
+  // on sliqtly.com a topic of one's own can be kept on GitHub: its button
+  // says the repository's branches, or offers it
+  let git = "";
+  const topics = CLOUD_ONLY && !isBuiltIn(room) && !info?.archived && !isShared(roomsHere, room) ? await gitTopicsNow().catch(() => null) : null;
+  if (topics) {
+    const kept = topics.find((x) => x.room === room);
+    git = kept ? "⎇ " + (kept.branches.length ? kept.branches.length + " " + (kept.branches.length === 1 ? t("branch") : t("branches")) : "main") : t("GitHub…");
+  }
   app.roomStories(JSON.stringify({
-    room, title: info?.title || "", by: topicBy, sort: topicSort, groups,
+    room, title: info?.title || "", by: topicBy, sort: topicSort, groups, git,
     // where it is known who works where (a server of one's own, or
     // sliqtly.com signed in): always said
     who: presenceShown() ? headPresence(here, t) : null,
@@ -2204,6 +2219,9 @@ async function topicRequest(r) {
     }
   } else if (what === "who") {
     openWho(f[0] ? presenceId(f[0]) : null);
+  } else if (what === "git" && room) {
+    // the topic's GitHub repository and branches (mcp-go/assets/editor-topic.html)
+    window.open("/editor/git/topic?room=" + encodeURIComponent(room), "_blank", "noopener");
   } else if (what === "new" && room) {
     await roomsRequest("room:newin:" + room);
   } else if (what === "bulk" && room) {
@@ -6342,6 +6360,9 @@ function handleRequests() {
       clipAnswered("clipimg", r.endsWith(":alt"));
     } else if (r.startsWith("clip:undo:") || r.startsWith("clip:redo:")) {
       clipFilesBack(Number(r.slice(10)), r.startsWith("clip:undo:")).catch(fail);
+    } else if (r === "slack:file") {
+      // Export ▸ Slack canvas (.md): the deck as Slack reads it (src/PresSlack.rgr)
+      window.__lastDownload = deliver(new TextEncoder().encode(app.copyText("slack")), docName + " (Slack).md", "text/markdown");
     } else if (r === "clip:full") {
       // Export to Clipboard → Full presentation: Markdown, theme and files
       copyWhole();
@@ -7419,7 +7440,7 @@ async function exportRecWeb(days, look = "2d") {
   if (look === "3d") stream.flight = await recordFlight();
   const bytes = await packStream(stream);
   await publishForWeb(bytes, ".sliqrec", STREAM_TYPE,
-    t("A light page that plays the presentation as recorded: ← → move between slides, Space through the steps, A plays it all. Programs run on their slides; scripts and 3-D worlds show as recorded. A new export gets a new link."), days);
+    t("A light page that plays the presentation as recorded: → goes to the next slide, ← a step back, Space through the steps, A plays it all. Programs run on their slides; scripts and 3-D worlds show as recorded. A new export gets a new link."), days);
 }
 // Export ▸ Cloud video: the presentation as a video (makeVideo) at the same
 // kind of address as Cloud HTML, /r/{viewing link}/{hash}, where the
@@ -8361,7 +8382,17 @@ async function openHistory() {
 const GIT_API = CLOUD_ONLY ? "/editor/api/git" : "/api/git";
 async function gitEnabled() {
   const on = await fetch(GIT_API, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  return !!on?.enabled;
+  gitTopics = { at: Date.now(), list: on?.topics || [], ok: !!on };
+  // the account's repository, or a topic kept on GitHub (mcp-go/cloudtopicgit.go)
+  return !!on?.enabled || !!on?.topics?.length;
+}
+// sliqtly.com's topics kept on GitHub, as the server last said them
+// (null: GitHub is not set up there, or the page is not signed in)
+let gitTopics = { at: 0, list: [], ok: false };
+async function gitTopicsNow() {
+  if (!CLOUD_ONLY) return null;
+  if (Date.now() - gitTopics.at > 60000) await gitEnabled();
+  return gitTopics.ok ? gitTopics.list : null;
 }
 async function gitSave(message) {
   if (!(ownServer() || CLOUD_ONLY) || !doc.cloud) return null;
@@ -8676,8 +8707,8 @@ function endAction(fn) {
   if (!viewer && !isCoarse()) keys.focus({ preventScroll: true });
 }
 document.getElementById("endRestart").addEventListener("click", () => endAction(() => app.restart()));
-// the first step back only leaves the end; the second is the slide before
-document.getElementById("endPrev").addEventListener("click", () => endAction(() => { app.prev(); app.prev(); }));
+// the first step back only leaves the end; then the slide before, whole
+document.getElementById("endPrev").addEventListener("click", () => endAction(() => { app.prev(); app.pagePrev(); }));
 document.getElementById("endExit").addEventListener("click", () => endAction(() => {
   if (!viewer) return app.endPresent();
   app.prev();

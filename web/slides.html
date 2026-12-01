@@ -1,0 +1,132 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- sliqtly.com/slides: Sliqtly Slides, told through what people use it
+     for: a short opening, then use cases with a picture of a slide each
+     (web/home/uc/, from the example decks of web/alt/use-cases/). The
+     front page (web/view.html) links here; scripts/build-view.mjs copies
+     this page to slides.html, firebase.json rewrites /slides to it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sliqtly Slides</title>
+<meta name="description" content="Ask your AI assistant for slides: product presentations, charts from your numbers, plans, processes and more. Share them as a link." />
+<meta name="theme-color" content="#070708" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<style>
+  :root {
+    --accent: #c8ff3c; --accent-hi: #d8ff74;
+    --ink: #070708; --paper: #eeeee8; --dim: #9a9ca3; --dimmer: #6c6e75;
+    --line: rgba(255, 255, 255, .10); --line-2: rgba(255, 255, 255, .20);
+    --grotesk: "Helvetica Neue", "Arial Nova", "Inter", Helvetica, Arial, sans-serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --wrap: 1240px; --pad: clamp(16px, 5vw, 60px);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--ink); color: var(--paper); }
+  body { font: 400 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .wrap { max-width: var(--wrap); margin-inline: auto; padding-inline: var(--pad); }
+
+  .top { display: flex; align-items: center; gap: 22px; padding: 18px var(--pad); }
+  .top__brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 700 18px/1 var(--grotesk); }
+  .top__brand img { width: 26px; height: 26px; }
+  .top__games { margin-left: auto; color: var(--dim); text-decoration: none; font: 14px/1 var(--mono); }
+  .top__games:hover { color: var(--paper); }
+
+  .hero { padding-block: clamp(40px, 7vw, 96px) clamp(32px, 5vw, 64px); }
+  .hero h1 { font: 800 clamp(40px, 6.4vw, 84px)/.95 var(--grotesk); letter-spacing: -.04em; margin: 0 0 24px; text-wrap: balance; }
+  .hero h1 .accent { color: var(--accent); }
+  .hero p { color: var(--dim); font-size: clamp(17px, 1.6vw, 21px); max-width: 52ch; margin: 0; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 50px; padding: 0 24px; text-decoration: none; white-space: nowrap;
+    font: 600 14.5px/1 var(--mono); background: var(--accent); color: var(--ink); border-radius: 4px; }
+  .btn:hover { background: var(--accent-hi); }
+  .btn--line { background: transparent; color: var(--paper); border: 1px solid var(--line-2); font-weight: 500; }
+  .btn--line:hover { background: transparent; border-color: var(--paper); }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+
+  .cases { display: grid; gap: clamp(28px, 3vw, 40px) clamp(20px, 3vw, 36px); grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+    padding-bottom: clamp(56px, 8vw, 104px); }
+  .case { margin: 0; }
+  .case img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #14183a; }
+  .case h2 { font: 700 21px/1.25 var(--grotesk); letter-spacing: -.01em; margin: 18px 0 6px; }
+  .case p { color: var(--dim); font-size: 16px; line-height: 1.5; margin: 0; }
+
+  .end { border-top: 1px solid var(--line); padding: clamp(48px, 7vw, 88px) 0; }
+  .end h2 { font: 800 clamp(30px, 4vw, 52px)/1 var(--grotesk); letter-spacing: -.03em; margin: 0 0 16px; }
+  .end p { color: var(--dim); max-width: 56ch; margin: 0; }
+
+  .foot { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; padding: 0 var(--pad) 32px; font: 13px/1.6 var(--mono); }
+  .foot a { color: var(--dimmer); text-decoration: none; }
+  .foot a:hover { color: var(--accent); }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="top__brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26" />Sliqtly Slides</a>
+  <a class="top__games" href="/games">Sliqtly Games →</a>
+</header>
+<main>
+  <section class="hero wrap">
+    <h1>Ask for slides.<br /><span class="accent">Share a link.</span></h1>
+    <p>Tell your AI assistant what you need, and Sliqtly turns it into a finished presentation. Change it by asking again. Anyone with the link can watch it.</p>
+    <div class="actions"><a class="btn" href="/connect.html">Get started</a></div>
+  </section>
+
+  <section class="wrap cases" aria-label="What people use it for">
+    <figure class="case">
+      <img src="/home/uc/uc1-a.jpg" alt="A product presentation slide: Snap, Plan, Shop, Cook as steps" width="960" height="540" loading="lazy" />
+      <h2>Product presentations</h2>
+      <p>Describe your product in a few lines and get a clean deck. Want another look? Ask for a different theme.</p>
+    </figure>
+    <figure class="case">
+      <img src="/home/uc/uc7-a.jpg" alt="An area chart of monthly active users" width="960" height="540" loading="lazy" />
+      <h2>Charts from your numbers</h2>
+      <p>Paste the figures and say what you want to show. The charts come out readable, with your colours.</p>
+    </figure>
+    <figure class="case">
+      <img src="/home/uc/uc8-b.jpg" alt="Revenue against costs by quarter, read from a spreadsheet" width="960" height="540" loading="lazy" />
+      <h2>Budgets and spreadsheets</h2>
+      <p>Bring an Excel file and get the numbers as slides. Fix a figure, and every chart follows.</p>
+    </figure>
+    <figure class="case">
+      <img src="/home/uc/uc4-a.jpg" alt="Milestones on a timeline from October to January" width="960" height="540" loading="lazy" />
+      <h2>Plans and timelines</h2>
+      <p>Turn a project plan into milestones everyone can follow, and keep it up to date as things move.</p>
+    </figure>
+    <figure class="case">
+      <img src="/home/uc/uc6-a.jpg" alt="An order process from order to delivery as steps" width="960" height="540" loading="lazy" />
+      <h2>Processes made clear</h2>
+      <p>Explain how work flows, step by step, with the decisions drawn out where people can see them.</p>
+    </figure>
+    <figure class="case">
+      <img src="/home/uc/uc4-c.jpg" alt="A weekly status table with owners and states" width="960" height="540" loading="lazy" />
+      <h2>Weekly status</h2>
+      <p>A short status deck for the team or the board, refreshed each week instead of rebuilt.</p>
+    </figure>
+    <figure class="case">
+      <img src="/home/uc/uc3-b.jpg" alt="A clickable phone app prototype inside a slide" width="960" height="540" loading="lazy" />
+      <h2>App ideas you can click</h2>
+      <p>Show an app idea as a working prototype right on the slide, so people try it instead of imagining it.</p>
+    </figure>
+    <figure class="case">
+      <img src="/home/uc/uc9-a.jpg" alt="A speaker product shown as a 3D model next to its features" width="960" height="540" loading="lazy" />
+      <h2>Products in 3D</h2>
+      <p>Put a product on the slide as a 3D object that turns, next to the words that sell it.</p>
+    </figure>
+  </section>
+
+  <section class="end">
+    <div class="wrap">
+      <h2>Try it with your assistant.</h2>
+      <p>Sliqtly works with Claude, ChatGPT and other assistants. Connect it once, then just ask.</p>
+      <div class="actions"><a class="btn" href="/connect.html">Get started</a><a class="btn btn--line" href="/local.html">Run it on your own computer</a></div>
+    </div>
+  </section>
+</main>
+<footer class="foot"><a href="/">Home</a><a href="/games">Sliqtly Games</a><a href="/personal-license.txt">License</a><a href="https://buymeacoffee.com/sliqtly" target="_blank" rel="noopener">Buy me a coffee ☕</a></footer>
+</body>
+</html>

@@ -5,6 +5,7 @@ Import "PresFootPills.rgr"
 Import "PresTimeline.rgr"
 Import "PresDocView.rgr"
 Import "PresDocKeys.rgr"
+Import "PresSlack.rgr"
 Import "PresPasteTable.rgr"
 Import "PresDocPages.rgr"
 Import "PresToc.rgr"
@@ -1157,6 +1158,49 @@ class PresCheck {
         this.ok(((strlen p1.el) == 0) "review follow: a pin dragged off lets the element go")
         this.ok(((PresReview.alike("abcdef" "abXcdef")) > 0.8) "review follow: alike keeps an edit inside")
         this.ok(((PresReview.alike("abcdef" "zzzzzz")) < 0.1) "review follow: not alike")
+        this.reviewRewrite()
+    }
+
+    ; A comment on a line that its answer rewrites (an assistant answers
+    ; through MCP and fixes the line in the same go): the line's end and
+    ; middle change, but it is the same line. The comment stays on it, open,
+    ; and "Next" still finds it; it was closed as "taken out" before.
+    fn reviewRewrite:void () {
+        def t0:double 1795256122130.0
+        def r (new PresReview())
+        r.start("c" 3 "Olio ja identiteetti" 0.84 0.74 (PresReview.msg("m1" "u1" "Tero" "" "Suorituskykyongelma?" t0)))
+        def titles:[string]
+        push titles "Intro"
+        push titles "Mitä verrataan"
+        push titles "Yhdellä silmäyksellä"
+        push titles "Olio ja identiteetti"
+        def was:string "Rust etsii id:n lineaarisesti ja palauttaa kopion (`object(id) -> Option<HostObject>`). Olioita on kymmeniä, joten tämä riittää **[P]**"
+        def now:string "Rust etsii id:n lineaarisesti ja palauttaa **kopion** olion props-puineen (`object(id) -> Option<HostObject>`). Seuraus: ks. seuraava dia"
+        def ts:string "**TS**: host antaa laajennukselle oikean olion kuvauksen; id:llä löytyy takaisin sama JS-olio, jonka metodit ajetaan"
+        def rs:string "**Rust**: olio on rivi taulussa; `iface` kertoo rajapinnan, `key` hostin oman kohteen (kehys, tabi, dashboard)"
+        def b0:[PresReviewBlock]
+        push b0 (PresCheck.rvBlock(3 ts 0.1 0.55 0.8 0.08))
+        push b0 (PresCheck.rvBlock(3 rs 0.1 0.63 0.8 0.08))
+        push b0 (PresCheck.rvBlock(3 was 0.1 0.71 0.8 0.08))
+        r.pinTo("c" was 0.92 0.4)
+        this.ok(((PresReview.endsAlike(was now)) < 0.5) "review rewrite: the ends alone do not hold it")
+        this.ok(((PresReview.wordsAlike(was now)) >= 0.5) ("review rewrite: most words kept: " + (to_string (PresReview.wordsAlike(was now)))))
+        this.ok(((PresReview.alike(was ts)) < 0.5) ("review rewrite: another line of the slide is not it: " + (to_string (PresReview.alike(was ts)))))
+        this.ok(((PresReview.alike(was rs)) < 0.5) ("review rewrite: nor the line above: " + (to_string (PresReview.alike(was rs)))))
+        def b1:[PresReviewBlock]
+        push b1 (PresCheck.rvBlock(3 ts 0.1 0.55 0.8 0.08))
+        push b1 (PresCheck.rvBlock(3 rs 0.1 0.63 0.8 0.08))
+        push b1 (PresCheck.rvBlock(3 now 0.1 0.71 0.8 0.08))
+        r.follow(b1 titles (t0 + 80000.0))
+        def c:PresReviewThread (unwrap (r.find("c")))
+        this.ok((((c.lost == false) && (c.closed == false)) && (c.el == now)) ("review rewrite: still open, on the rewritten line: " + c.el))
+        this.ok(((r.openCount()) == 1) "review rewrite: counted open, so Next goes to it")
+        ; the line really taken out: closed as before
+        def b2:[PresReviewBlock]
+        push b2 (PresCheck.rvBlock(3 ts 0.1 0.55 0.8 0.08))
+        push b2 (PresCheck.rvBlock(3 rs 0.1 0.63 0.8 0.08))
+        r.follow(b2 titles (t0 + 90000.0))
+        this.ok((c.lost && c.closed) "review rewrite: the line taken out, the comment closed")
     }
 
     fn review:void () {
@@ -5130,6 +5174,22 @@ class PresCheck {
         this.ok(((g.slide == 0) && (g.step == 3)) "nav: PageUp to the first slide shows its builds")
         def h:PresNavAt (PresNav.pagePrev(deck 0 false))
         this.ok(((h.slide == 0) && (h.clock == 0.0)) "nav: PageUp on the first slide is its start")
+        ; ← back: a build step at a time, then the slide before whole
+        def b1:PresNavAt (PresNav.back(deck 0 2 false))
+        this.ok(((b1.slide == 0) && (b1.step == 1)) "nav: back takes one build away")
+        this.ok(((fabs (b1.clock - (PresTimeline.holdAt(deck 0 1)))) < 0.001) "nav: held where the build taken away would start")
+        this.ok((b1.clock <= ((PresTimeline.stepTime(s0 2)) + 0.001)) "nav: that build is hidden again")
+        def b2:PresNavAt (PresNav.back(deck 0 1 false))
+        this.ok((((b2.slide == 0) && (b2.step == 0)) && (b2.clock <= ((PresTimeline.stepTime(s0 1)) + 0.001))) "nav: back to no builds")
+        def b3:PresNavAt (PresNav.back(deck 1 0 false))
+        this.ok(((b3.slide == 0) && (b3.step == 3)) "nav: back from a slide's start is the slide before with every build")
+        this.ok(((fabs (b3.clock - s0.settled)) < 0.001) "nav: at its settled time, not before its builds")
+        def b4:PresNavAt (PresNav.back(deck 0 0 false))
+        this.ok((((b4.slide == 0) && (b4.step == 0)) && (b4.clock == 0.0)) "nav: back on the first slide's start stays there")
+        def b5:PresNavAt (PresNav.back(deck 2 0 true))
+        this.ok((((b5.slide == 2) && (b5.step == s2.steps)) && (b5.ended == false)) "nav: back from the end is the last slide whole")
+        def b6:PresNavAt (PresNav.back(deck 2 s2.steps false))
+        this.ok(((b6.slide == 2) && (b6.step == (s2.steps - 1))) "nav: back on a whole slide takes its last build away")
         ; End
         def l:PresNavAt (PresNav.last(deck))
         this.ok((((l.slide == 2) && (l.step == 2)) && (l.ended == false)) "nav: End is the last slide whole")
@@ -7733,6 +7793,35 @@ class PresCheck {
         this.ok(((d.busy(31.5)) == false) "strip drag: reset rests")
     }
 
+    ; Markdown for Slack (PresSlack): what Slack reads, the deck's own
+    ; marks left out
+    fn slack:void () {
+        def md:string "---\ntitle: Vertailu\nlang: fi\n---\n# Työkalut {.big}\n\nTilanne 11/2026 [lähde](https://a.fi) ja [dia](#s2)\n{.lead}\n\n#### Pieni\n\n- **yksi**\n  - sisä\n- [x] tehty\n{.build}\n\n```cards\n- Paikalliset: oma kone\n- Pilvi: VM\n```\n\n| | |\n|---|---|\n| Ajo | `npx` a\\|b |\n\n::: notes\nPuhe\n:::\n\n::: story\nEnsin näin.\nMutta sitten. {pose=aim}\n:::\n\n![logo](media/a.png)\n\n```mermaid\nflowchart LR\n  A-->B\n```\n\n```vega-lite\n{}\n```\n"
+        def c:string (PresSlack.of(md "canvas"))
+        this.ok(((indexOf c "title:") < 0) ("slack: no front matter, got " + c))
+        this.ok(((indexOf c "{") < 0) ("slack: no {…} attributes, got " + c))
+        this.ok((startsWith c "# Työkalut\n\nTilanne 11/2026 [lähde](https://a.fi) ja dia\n") ("slack: heading, web link kept, slide link its words, got " + c))
+        this.ok(((indexOf c "\n### Pieni\n") > 0) "slack: a canvas has three heading levels")
+        this.ok(((indexOf c "\n- **yksi**\n  - sisä\n- [x] tehty\n") > 0) ("slack: lists nested and ticked, got " + c))
+        this.ok(((indexOf c "\n- **Paikalliset:** oma kone\n- **Pilvi:** VM\n") > 0) ("slack: ```cards is a list, labels bold, got " + c))
+        this.ok(((indexOf c "\n|  |  |\n| --- | --- |\n| Ajo | `npx` a\\|b |\n") > 0) ("slack: a table, its | kept in the cell, got " + c))
+        this.ok(((indexOf c "Puhe") < 0) "slack: speaker notes left out")
+        this.ok(((indexOf c "\n> Ensin näin.\n> Mutta sitten.\n") > 0) ("slack: the presenter's lines a quote, pose left out, got " + c))
+        this.ok((((indexOf c "logo") > 0) && ((indexOf c "media/a.png") < 0)) "slack: a picture in the deck is its alt text")
+        this.ok(((indexOf c "```mermaid\nflowchart LR\n  A-->B\n```") > 0) "slack: a diagram's source kept as code")
+        this.ok(((indexOf c "vega") < 0) "slack: a chart's spec left out")
+        def m:string (PresSlack.of(md "message"))
+        this.ok((startsWith m "*Työkalut*\n\nTilanne 11/2026 <https://a.fi|lähde> ja dia\n") ("slack message: bold title, <url|text>, got " + m))
+        this.ok(((indexOf m "\n• *yksi*\n  • sisä\n☑ tehty\n") > 0) ("slack message: • lists, *bold*, got " + m))
+        this.ok(((indexOf m "\n```\nAjo  npx a|b\n```") > 0) ("slack message: a table as columns in code, got " + m))
+        this.ok(((PresSlack.of("" "canvas")) == "") "slack: nothing for nothing")
+        ; the menu rows
+        def tb (new PresToolbar())
+        this.ok(((indexOf (join (tb.exportFormats()) "\n") "x-slack") >= 0) "slack: an Export row")
+        this.ok(((PresToolbar.requestFor("x-slack")) == "slack:file") "slack: the Export row saves a file")
+        this.ok(((PresToolbar.requestFor("cp-slackMsg")) == "clip:slackMsg") "slack: the clipboard row")
+    }
+
     fn clips:void () {
         ; the format: written and read back
         def d (new PresClipDoc())
@@ -10318,6 +10407,23 @@ class PresCheck {
         def sc:PresPlayScene (itemAt view.scenes 0)
         this.ok((sc.src == "three:apps/w.tsx#1:1") ("worlds: named after the program, got " + sc.src))
         this.ok((sc.el.src == sc.src) "worlds: the element shows that picture")
+        ; a Ranger3D world's picture is its box's (web/ranger3d.js): it is
+        ; drawn there, never stretched over the whole slide
+        def r3view:PresPlayView (new PresPlayView())
+        r3view.key = "apps/r3.tsx#1"
+        r3view.allow3d = true
+        r3view.width = 200.0
+        r3view.height = 100.0
+        r3view.slideW = deck.pageW
+        r3view.slideH = deck.pageH
+        r3view.setTree((PresCheck.replaceOnce(tree "\"t\":\"scene3d\"," "\"t\":\"scene3d\",\"a\":{\"engine\":\"ranger3d\"},")))
+        this.ok(((array_length r3view.scenes) == 1) "worlds: a ranger3d <scene3d> is a world")
+        if ((array_length r3view.scenes) == 1) {
+            def r3got:JVal (r3view.scenesIn(100.0 50.0 400.0 200.0))
+            def r3sc:JVal (r3got.at(0))
+            this.ok(((r3sc.get("clip")).asBool(false)) "worlds: a ranger3d world keeps to its element's box (its picture is the box's)")
+            this.ok(((fabs (((r3sc.get("w")).asNum(0.0)) - 200.0)) < 0.01) ("worlds: …the box of its element, got w " + (to_string ((r3sc.get("w")).asNum(0.0)))))
+        }
         def f0:EVGDisplayList (PresTimeline.finalFrame(deck 0))
         def drawn:int 0
         def firstAt:int -1
@@ -10823,6 +10929,7 @@ class PresCheck {
         c.serverDecks()
         c.serverRooms()
         c.clips()
+        c.slack()
         c.plays()
         c.playLoading()
         c.playFiles()

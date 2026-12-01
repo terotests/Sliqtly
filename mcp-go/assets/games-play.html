@@ -1,0 +1,281 @@
+<!doctype html>
+<!-- The RangerGames web page (terotests/RangerGames web/index.html), served
+     by Sliqtly at /games/engine/ for Games links (mcp-go/gamesengine.go);
+     its scripts and engine come from the RangerGames build. -->
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b1f3b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>RangerGames</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  @font-face { font-family: "Fredoka"; src: url("fonts/Fredoka.ttf") format("truetype"); font-weight: 300 700; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  /* #device is the phone's screen: the whole window on a phone (and in the
+     playground, which draws its own phone), a phone-sized frame on a desktop */
+  #device { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
+  #game { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  canvas { position: absolute; left: 0; top: 0; display: block; touch-action: none; }
+  /* phone browser: the game keeps out of the notch, rounded corners and the
+     home bar (iPhone), as the installed app does */
+  body.phone #device { left: env(safe-area-inset-left, 0px); top: env(safe-area-inset-top, 0px);
+    width: auto; height: auto; right: env(safe-area-inset-right, 0px); bottom: env(safe-area-inset-bottom, 0px); }
+  body.phone { background: #0b0c16; }
+  body.framed { background: radial-gradient(circle at 50% 35%, #2d3366 0%, #12142a 70%); }
+  body.framed #device { left: 50%; top: 50%; border-radius: 22px; background: #1b1f3b;
+    box-shadow: 0 0 0 10px #0b0c16, 0 0 0 11px #3a3f63, 0 24px 60px rgba(0,0,0,.6); }
+  #three { display: none; }
+  #status { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column;
+    color: #fff; font: 600 20px "Fredoka", sans-serif; background: #1b1f3b; }
+  #status small { margin-top: 12px; font-weight: 400; font-size: 14px; opacity: .7; max-width: 80%; text-align: center; }
+  #debug { position: fixed; right: 4px; top: 4px; display: none; color: #0f0; font: 12px monospace; background: rgba(0,0,0,.5); padding: 2px 4px; }
+</style>
+</head>
+<body>
+<div id="device"><div id="game">
+<canvas id="gl3d" style="visibility: hidden"></canvas>
+<canvas id="three"></canvas>
+<canvas id="screen"></canvas>
+</div></div>
+<div id="status">RangerGames<small>Ladataan…</small></div>
+<div id="debug"></div>
+<script src="js/wasi.js"></script>
+<script src="js/painter.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/three-bridge.js"></script>
+<script src="js/gl3d.js"></script>
+<script src="js/glhost.js"></script>
+<script src="js/net.js"></script>
+<script src="js/host.js"></script>
+<script>
+  (function () {
+    var status = document.getElementById("status");
+    if (!window.WebAssembly) {
+      status.innerHTML = "RangerGames<small>Tämä selain ei tue WebAssemblyä.</small>";
+      return;
+    }
+    // The game takes the whole window like the installed app, and goes full
+    // screen at the first touch or click; a wide desktop window gets it in
+    // a phone-shaped column, or wider for a game whose game.json lists
+    // "tablet" or "desktop" in "screens". ?mode=frame shows it in a phone-sized frame
+    // (Huawei P20: 360 × 720) instead.
+    // a game's own page (peli/<id>/, made by build-web.sh) sets RG_PAGE: that
+    // game, full window, whatever the device
+    var page = window.RG_PAGE || {};
+    var params = new URLSearchParams(location.search), mode = params.get("mode") || page.mode;
+    var embedded = window.top !== window;
+    var coarse = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+    // full window everywhere (a wide desktop window gets a column of the
+    // game's widest screen); ?mode=frame shows the phone frame
+    var framed = mode === "frame";
+    var PW = 360, PH = 720;
+    // the screens a game is made for, from its game.json ("screens":
+    // ["mobile", "tablet", "desktop"], default ["mobile"]): on a desktop's
+    // wide window the game gets the widest shape it supports, and follows
+    // the window as it is resized (the engine lays the game out again at
+    // every size; a game that supports wider screens reads width and height)
+    var SHAPES = { mobile: PW / PH, tablet: 4 / 3, desktop: Infinity };
+    var screens = null, widest = SHAPES.mobile;
+    function gameScreens() {
+      if (screens || !window.rgHost || !rgHost.x) return;
+      var id = params.get("game") || page.game || "";
+      screens = ["mobile"];
+      try {
+        var b = id && rgHost.readFile("/games/" + id + "/game.json");
+        var j = b ? JSON.parse(new TextDecoder().decode(b)) : null;
+        var s = j && j.screens;
+        if (typeof s === "string") s = [s];
+        if (Array.isArray(s)) {
+          s = s.filter(function (v) { return Object.prototype.hasOwnProperty.call(SHAPES, v); });
+          if (s.length) screens = s;
+        }
+      } catch (e) { }
+      widest = Math.max.apply(null, screens.map(function (v) { return SHAPES[v]; }));
+    }
+    var device = document.getElementById("device"), game = document.getElementById("game");
+    if (framed) document.body.classList.add("framed");
+    else if (!embedded) document.body.classList.add("phone");
+    function fit() {
+      var W = innerWidth, H = innerHeight;
+      if (!framed) {
+        device.style.width = device.style.height = "";
+        device.style.marginLeft = device.style.marginTop = "";
+        if (!embedded) { W = device.clientWidth || W; H = device.clientHeight || H; }
+        game.style.transform = "";
+        // full window on a desktop's wide window: a phone game is upright, so
+        // it takes the window's height and keeps the phone's shape in the
+        // middle; a game made for tablets or desktops gets up to their shape
+        gameScreens();
+        var left = 0;
+        if (!coarse && !embedded && W > H * widest) {
+          var cw = Math.round(H * widest);
+          left = Math.round((W - cw) / 2);
+          W = cw;
+        }
+        game.style.left = left + "px";
+        game.style.width = W + "px"; game.style.height = H + "px";
+        return { w: W, h: H, zoom: 1 };
+      }
+      // room for the bezel (11 px) and the links under the frame
+      var z = Math.min((H - 60) / PH, (W - 40) / PW, 1.3);
+      z = Math.max(z, 0.5);
+      var cw = Math.round(PW * z), ch = Math.round(PH * z);
+      device.style.width = cw + "px"; device.style.height = ch + "px";
+      device.style.marginLeft = (-cw / 2) + "px"; device.style.marginTop = (-ch / 2 - 8) + "px";
+      game.style.width = PW + "px"; game.style.height = PH + "px";
+      game.style.transform = "scale(" + (cw / PW) + ")";
+      return { w: PW, h: PH, zoom: cw / PW };
+    }
+    // the installed app runs full screen and upright; on a phone's browser
+    // the same needs a touch first (browsers allow it only after one)
+    if (!framed && !embedded) {
+      var standalone = window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+      var goFull = function () {
+        var d = document.documentElement, req = d.requestFullscreen || d.webkitRequestFullscreen;
+        if (standalone || !req || document.fullscreenElement || document.webkitFullscreenElement) return;
+        try {
+          var p = req.call(d, { navigationUI: "hide" });
+          // a phone-only game stays upright, a game without a phone layout
+          // lies sideways, one that has both turns with the device
+          gameScreens();
+          var turn = !screens || (screens.length === 1 && screens[0] === "mobile") ? "portrait" :
+            screens.indexOf("mobile") < 0 ? "landscape" : "";
+          var lock = function () { try { if (turn) screen.orientation.lock(turn).catch(function () { }); } catch (e) { } };
+          if (p && p.then) p.then(lock).catch(function () { }); else lock();
+        } catch (e) { }
+      };
+      document.addEventListener("pointerup", goFull, true);
+    }
+    // ?pack=<url>: one game made with the Games MCP on sliqtly.com, played
+    // from its secret link (sliqtly.com/games/p/<token> sends the browser
+    // here). Only those addresses are taken, so this page cannot be made to
+    // show just anyone's pack; ?game= names the game to start.
+    function gamePack() {
+      var v = params.get("pack");
+      if (!v) return "";
+      try {
+        var u = new URL(v, location.href);
+        var ok = /^\/games\/(p\/[A-Za-z0-9_-]{20,64}|x\/[a-z0-9-]{1,40})\/game\.rgpk$/.test(u.pathname) &&
+          (u.origin === "https://sliqtly.com" || u.origin === location.origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(u.origin));
+        return ok ? u.href : "";
+      } catch (e) { return ""; }
+    }
+    var host = new RgHost({
+      fit: fit,
+      canvas: document.getElementById("screen"),
+      canvas3d: document.getElementById("three"),
+      canvasGl: document.getElementById("gl3d"),
+      status: status,
+      debug: document.getElementById("debug")
+    });
+    window.rgHost = host;
+    // a lazy pack leaves out the .wav files (most of a game's size) and lists
+    // them in <game>/.remote.json ({path: sha}); a clip is fetched from
+    // <pack's folder>/b/<sha> the first time the game says it. Only with an
+    // engine that knows remoteURL.
+    var pack = gamePack();
+    if (pack && host.audio && "remoteURL" in Object.getPrototypeOf(host.audio)) {
+      var dir = pack.replace(/game\.rgpk(\?.*)?$/, ""), remote = null;
+      pack += (pack.indexOf("?") < 0 ? "?" : "&") + "lazy=1";
+      host.audio.remoteURL = function (path) {
+        var m = /^\/games\/([^\/]+)\/(.+)$/.exec(path);
+        if (!m) return null;
+        if (!remote) {
+          remote = {};
+          try {
+            var b = host.readFile("/games/" + m[1] + "/.remote.json");
+            if (b) remote[m[1]] = JSON.parse(new TextDecoder().decode(b));
+          } catch (e) { }
+        }
+        var l = remote[m[1]], sha = l && l[m[2]];
+        return sha ? dir + "b/" + sha : null;
+      };
+    }
+    // a game's pack comes in parts (?part=k, each a pack of its own of at
+    // most 12 MB; the first answer says how many in X-Pack-Parts), joined
+    // here into one: a big pack sent whole reached the page cut short
+    if (pack && host.download) {
+      var download = host.download;
+      host.download = function (url, size, onProgress) {
+        if (url !== pack) return download.call(host, url, size, onProgress);
+        var partURL = function (k) { return pack + (pack.indexOf("?") < 0 ? "?" : "&") + "part=" + k; };
+        return fetch(partURL(0)).then(function (r) {
+          if (!r.ok) throw new Error(partURL(0) + ": " + r.status);
+          var n = +r.headers.get("X-Pack-Parts") || 1, len = +r.headers.get("Content-Length") || 0;
+          var first = r.body && r.body.getReader ? readAll(r.body.getReader(), function (got) {
+            if (onProgress) onProgress(partURL(0), got, len);
+          }) : r.arrayBuffer();
+          var rest = [first];
+          for (var k = 1; k < n; k++) rest.push(download.call(host, partURL(k), 0, onProgress));
+          return Promise.all(rest).then(joinPacks);
+        });
+      };
+    }
+    function readAll(reader, onGot) {
+      var chunks = [], got = 0;
+      var pump = function () {
+        return reader.read().then(function (c) {
+          if (c.done) {
+            var out = new Uint8Array(got), at = 0;
+            chunks.forEach(function (x) { out.set(x, at); at += x.length; });
+            return out.buffer;
+          }
+          chunks.push(c.value); got += c.value.length;
+          onGot(got);
+          return pump();
+        });
+      };
+      return pump();
+    }
+    // packs ("RGPK1\n<count>\n" and the entries) as one
+    function joinPacks(bufs) {
+      if (bufs.length === 1) return bufs[0];
+      var count = 0, bodies = [], size = 0;
+      bufs.forEach(function (buf) {
+        var b = new Uint8Array(buf), a = b.indexOf(10), z = b.indexOf(10, a + 1);
+        count += parseInt(new TextDecoder().decode(b.subarray(a + 1, z)), 10);
+        bodies.push(b.subarray(z + 1));
+        size += b.length - z - 1;
+      });
+      var head = new TextEncoder().encode("RGPK1\n" + count + "\n");
+      var out = new Uint8Array(head.length + size), at = head.length;
+      out.set(head, 0);
+      bodies.forEach(function (b) { out.set(b, at); at += b.length; });
+      return out.buffer;
+    }
+    host.boot("rg_web.wasm", pack || "games.rgpk").then(function () {
+      if (window.parent !== window) window.parent.postMessage({ rgReady: true }, location.origin);
+    }).catch(function (e) {
+      console.error(e);
+      status.innerHTML = "RangerGames<small>" + String(e.message || e) + "</small>";
+    });
+    // hot reload from the code editor (/games/source, same origin): the
+    // changed files go into the game's folder; a stylesheet alone is read
+    // again while the game runs (rg_restyle), anything else starts the game
+    // again (what it keeps with rg.save stays)
+    window.addEventListener("message", function (e) {
+      var hot = e.data && e.data.rgHot, id = params.get("game");
+      if (e.origin !== location.origin || !hot || !id || !host.x) return;
+      var css = true;
+      (hot.files || []).forEach(function (f) {
+        if (typeof f.path !== "string" || typeof f.text !== "string" || /(^|\/)\.\.(\/|$)/.test(f.path)) return;
+        host.putFile("/games/" + id + "/" + f.path, new TextEncoder().encode(f.text));
+        if (!/\.css$/i.test(f.path)) css = false;
+      });
+      if (css && host.x.rg_restyle) { host.x.rg_restyle(); host.afterCall(); }
+      else host.start(id);
+    });
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      navigator.serviceWorker.register("sw.js").catch(function () { });
+    }
+  })();
+</script>
+</body>
+</html>

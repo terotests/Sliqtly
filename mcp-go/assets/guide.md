@@ -76,12 +76,14 @@ A warning that ends with `→ topic=x` names the topic that explains it.
 <!-- rooms -->
 
 On this server presentations are kept in rooms: read `topic=rooms` before
-the first `create_presentation`.
+the first `create_presentation`, and give it the room's `room_id` (and a
+`folder_id`) so the presentation lands there.
 <!-- /rooms -->
 <!-- myrooms -->
 
 The user keeps their presentations in topics (rooms) and folders of their
-own: read `topic=rooms` before the first `create_presentation`.
+own: read `topic=rooms` before the first `create_presentation`, and give it
+the topic's `room_id` (and a `folder_id`) so the presentation lands there.
 <!-- /myrooms -->
 
 ## Themes
@@ -1267,6 +1269,34 @@ allow: deck.data, slide.nav # what it may ask of the deck (optional)
     dx, dy, dz)`, `GLTFModel("data/x.gltf")`, `OrbitControls`), `tick(dt)`
     moves it (dt in milliseconds); no `view()`. It is drawn as Ranger draws
     it (`<scene3d legacy ambient={0}>`: no colour management, no slide light).
+    `<scene3d engine="ranger3d">` draws the world with Ranger3D, the GPU
+    engine of Sliqtly Games: the same React Three Fiber children, plus
+    `capsule|circle|ring|tetrahedron|octahedron|icosahedron|`
+    `dodecahedronGeometry`, `<spotLight angle penumbra>`,
+    `<hemisphereLight>`, `<fog attach="fog" args={[colour, near, far]} />`
+    and `<meshToonMaterial color outline />` (a cartoon look with an
+    outline). `<SliqGltf src clip={0} time={t} />` plays the model's
+    animation number `clip` at `time` seconds (skinned models move).
+    `<scene3d engine="ranger3d" shadows>` turns on the sun's shadows, and
+    `<three op="…" …/>` children add objects to its scene graph, which
+    casts and takes those shadows and has effects the meshes do not:
+    `<three op="light" id="sun" type="directional" x={3} y={6} z={4}
+    intensity={1} />`, `<three op="add" id="floor" shape="box"
+    size={[8, 0.1, 6]} y={-1} color="#8899aa" />` (shapes `box`, `sphere`,
+    `cylinder`, `cone`, `plane`, `torus`, `dome`, `prism`, `roof`, `star`;
+    `x y z`, `rx ry rz`, `size`, `color`, `opacity`),
+    and GPU particles: `<three op="add" id="dust" shape="particles"
+    count={400} box={[4, 2, 4]} size={[0.03, 0.08]} color="#ffd27a" />`
+    (a field that fills `box` round `x y z`; `mode="stream"` with `dir`,
+    `spread`, `speed={[1, 2]}`, `life={[1, 2]}` makes a fountain;
+    `blend="add"` adds light only to what the world itself drew, so over
+    the slide's background it does not show). Give each its
+    `id`; changing a prop in `tick` moves that object, a `<three>` left out
+    removes it. The world stays in its element's box (as `fit="box"`), and
+    the perspective camera is used by both. Planets (`shape: "planet"`) are
+    not drawn yet. `render_slide` and the server's exports draw its meshes
+    with the default engine and leave the `<three>` objects out; the
+    editor, the viewer and the editor's exports draw all of it.
     Animate by changing props in `tick`; only what changed is redrawn.
     Unknown tags and props are reported with create/update. Example:
     `<mesh position={[0, 1, 0]} rotation={[0, a, 0]}><torusKnotGeometry
@@ -2068,8 +2098,8 @@ pictures under 300 dpi in print ("media/x.jpg: 180 dpi in print, under
 
 - Without sign-in: 3 presentations per conversation and 20 slides each; a
   deck is text only (no pictures or files) and is deleted 7 days after its
-  last change. Signed in: 200 presentations per account and 100 slides
-  each. A presentation's pictures and files together up to 200 MB. 20
+  last change. Signed in: 200 presentations per account (more, or no
+  limit, when the account's license says so) and 100 slides each. A presentation's pictures and files together up to 200 MB. 20
   images per call.
 - `render_slide`, `render_overview` and `export_presentation` are counted
   a day (100 without sign-in, 500 signed in), two at a time.
@@ -2105,7 +2135,7 @@ piece of work: a task, a Jira ticket, a user story, or another whole such
 as a project. The editor calls rooms topics (or projects or rooms, a
 setting) and a room's presentations its stories; the tools say room and
 presentation. Every presentation has one home room; one made without `room_id`
-lands in General, and the user then has to move it by hand.
+lands in General until `move_presentation` moves it.
 
 - Before `create_presentation`, find the room it belongs to: `list_rooms`
   with `query` (a ticket code such as "N11-1234" in the title, or words of
@@ -2115,7 +2145,9 @@ lands in General, and the user then has to move it by hand.
   and ask the user; if none fits, ask what to call a new one and make it
   with `create_room`, named as the work is known ("PROJ-123 Checkout
   retry") and with the ticket's summary or link as its `description`. Then
-  give `room_id` to `create_presentation`.
+  give `room_id` (and `folder_id`) to `create_presentation`; its answer
+  says where the presentation went (`room_id`, `folder_id`), and a warning
+  says why when it is not where asked: move it with `move_presentation`.
 - `list_rooms` gives at most 1000 rooms a page; `next_offset` is where the
   next page starts (`offset`). `move_presentation` moves a deck later.
 - `search_presentations` finds presentations by the words in their
@@ -2133,8 +2165,8 @@ lands in General, and the user then has to move it by hand.
   go to the room's top, none is deleted).
 - Folders are optional; a room with a few presentations needs none. When
   you make a presentation in a room, look at its folders (`get_room`): if
-  one fits the new presentation, file it there (`move_presentation` with
-  `folder_id` after `create_presentation`). Make a new folder only when it
+  one fits the new presentation, file it there: give `create_presentation`
+  its `folder_id` with the `room_id`. Make a new folder only when it
   clearly helps, e.g. the work will make many presentations of one kind;
   otherwise leave it at the room's top. When it is unclear whether a
   folder is wanted, ask the user.
@@ -2188,8 +2220,14 @@ none.
   with `query` (words of the room's name or description, e.g. a ticket
   code) or `order: "active"` for the rooms worked in lately. Suggest the
   one that fits and ask the user; if none fits, ask what to call a new one
-  and make it with `create_room`. Then give `room_id` to
-  `create_presentation`.
+  and make it with `create_room`. Then give `room_id` (and `folder_id`)
+  to `create_presentation`.
+- `create_presentation`'s answer says where the presentation went
+  (`room_id`, `folder_id`). Made without `room_id` it is in General and
+  `room_note` says so: when it belongs to a topic, move it there with
+  `move_presentation` and tell the user. A warning that it is not in the
+  room or folder asked for says why; move it with `move_presentation`.
+  Never tell the user to move it by hand while these tools are offered.
 - `get_room` lists a room's folders and presentations; `update_room`
   renames or describes one of the user's own rooms.
 - `move_presentation` moves a presentation to a room, at its top or into a
@@ -2197,8 +2235,8 @@ none.
   (its presentations go to the room's top, none is deleted).
 - Folders are optional; a room with a few presentations needs none. When
   you make a presentation in a room, look at its folders (`get_room`): if
-  one fits the new presentation, file it there (`move_presentation` with
-  `folder_id` after `create_presentation`). Make a new folder only when it
+  one fits the new presentation, file it there: give `create_presentation`
+  its `folder_id` with the `room_id`. Make a new folder only when it
   clearly helps, e.g. the work will make many presentations of one kind;
   otherwise leave it at the room's top. When it is unclear whether a
   folder is wanted, ask the user.

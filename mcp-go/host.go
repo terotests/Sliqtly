@@ -205,12 +205,17 @@ type Env struct {
 	// CloudGit: the accounts' GitHub repositories on sliqtly.com
 	// (cloudgit.go); nil without a GitHub App
 	CloudGit *cloudGit
+	// CloudGitErr: why the GitHub App the environment names did not start
+	CloudGitErr string
 	// githubMint: a Firebase custom token for an account signing in with
 	// GitHub (firebase.go); nil elsewhere
 	githubMint func(ctx context.Context, uid string, u ghUser) (string, error)
 	// warden: shared spaces at /apps/warden (warden.go), with DB; nil
 	// elsewhere
 	warden *wardenService
+	// games: RangerGames games made through MCP at /games (games.go), on
+	// sliqtly.com only; nil elsewhere
+	games *gamesService
 }
 
 // The whole server as one handler.
@@ -245,6 +250,18 @@ func NewApp(env *Env) http.Handler {
 			}
 		}
 	}
+	if env.games != nil && env.games.base == "" {
+		env.games.base = wardenOrigin(env)
+	}
+	if env.games != nil && env.games.removePrefix == nil {
+		if r, ok := env.Bucket.(prefixRemover); ok {
+			env.games.removePrefix = func(ctx context.Context, prefix string) {
+				if err := r.RemovePrefix(ctx, prefix); err != nil {
+					log.Printf("games: removing %s: %v", prefix, err)
+				}
+			}
+		}
+	}
 	// the info screen is a presentation of the person's own (wardeninfo.go)
 	if env.warden != nil && env.warden.deck == nil {
 		env.warden.deck = func(ctx context.Context, uid, op string, args map[string]any) (map[string]any, error) {
@@ -256,6 +273,11 @@ func NewApp(env *Env) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, env.bodyMax())
+		if noForeignFrames(r.URL.Path) {
+			// pages that act for the signed-in person: another site must
+			// not show them in a frame and steal a click (clickjacking)
+			w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/oauth/register" && env.Registrations(clientIP(r)) != "" {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -279,6 +301,9 @@ func NewApp(env *Env) http.Handler {
 			return
 		}
 		if serveWarden(env, w, r) {
+			return
+		}
+		if serveGames(env, w, r) {
 			return
 		}
 		if env.EditorGate != nil {
@@ -309,6 +334,23 @@ func NewApp(env *Env) http.Handler {
 		}
 		App_static_serve(h, r, w)
 	})
+}
+
+// The pages a person signs in to and acts on (the editor, Warden, Games'
+// home, editor and admin, the owner's dashboard): only this site may frame
+// them. A game's player (/games/p/, /games/x/, /games/engine/) and Warden's
+// calendar feeds stay as they are.
+func noForeignFrames(p string) bool {
+	under := func(root string) bool { return p == root || strings.HasPrefix(p, root+"/") }
+	switch {
+	case under(editorPath), strings.HasPrefix(p, "/main/admin"), under(gamesAdmin):
+		return true
+	case under(wardenPath):
+		return !strings.HasPrefix(p, wardenFeedPath) && !strings.HasPrefix(p, wardenPath+"/ics/")
+	case under(gamesPath):
+		return !strings.HasPrefix(p, gamesPath+"/p/") && !strings.HasPrefix(p, gamesPath+"/x/") && !strings.HasPrefix(p, gamesPath+"/engine")
+	}
+	return false
 }
 
 // Writes per caller: a sliding window, per instance. Enough to stop a loop,

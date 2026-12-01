@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/games/engine/icon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sliqtly Games</title>
+<style>
+  :root { --bg: #f6f7fb; --card: #fff; --ink: #1b1f3b; --muted: #667; --line: #e3e5ee; --accent: #3a86ff; --bad: #d62839; --ok: #2a9d58; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #12142a; --card: #1b1f3b; --ink: #eef; --muted: #aab; --line: #2d3366; } }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  h1 { font-size: 24px; margin: 0; }
+  .who { color: var(--muted); font-size: 13px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  p { margin: 0 0 10px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; font-size: 14px; }
+  ol { margin: 0 0 8px; padding-left: 20px; } li { margin-bottom: 6px; }
+  .game { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .game:first-of-type { border-top: 0; }
+  .name { font-weight: 600; font-size: 16px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; margin-left: 6px; vertical-align: 2px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+  .tag.pub { color: var(--ok); border-color: var(--ok); }
+  .tag.hid { color: var(--bad); border-color: var(--bad); }
+  .links { grid-column: 1 / -1; font-size: 13px; display: flex; flex-direction: column; gap: 2px; word-break: break-all; }
+  .links a { color: var(--accent); }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: end; align-items: start; }
+  button { font: inherit; font-size: 13px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--bad); }
+  button.copy { padding: 2px 8px; font-size: 12px; margin-left: 6px; }
+  .err { color: var(--bad); min-height: 1.4em; }
+  .empty { color: var(--muted); padding: 8px 0; }
+  textarea, select { font: inherit; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+  textarea { min-height: 90px; resize: vertical; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .row select { width: auto; flex: 1; min-width: 180px; }
+  .alog { font-size: 13px; border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; max-height: 420px; overflow-y: auto; }
+  .alog div { padding: 2px 0; }
+  .alog .t { padding: 6px 0; }
+  .alog .t p { margin: 0 0 6px; } .alog .t ul { margin: 0 0 6px; padding-left: 20px; }
+  .alog .you { background: var(--bg); border-radius: 8px; padding: 6px 10px; margin: 6px 0; white-space: pre-wrap; }
+  #ahint { margin-top: 10px; }
+  .alog .bad { color: var(--bad); }
+  .alog img { width: 120px; border: 1px solid var(--line); border-radius: 6px; margin: 4px 0; display: block; }
+  .cost { font-variant-numeric: tabular-nums; }
+  .src { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  .src .flist { display: flex; flex-direction: column; gap: 2px; font-size: 13px; max-height: 420px; overflow-y: auto; }
+  .src .flist a { color: var(--ink); text-decoration: none; padding: 2px 6px; border-radius: 6px; cursor: pointer; word-break: break-all; }
+  .src .flist a.on { background: var(--accent); color: #fff; }
+  .src .fview { min-width: 0; }
+  .src pre { margin: 0; font-size: 12px; line-height: 1.45; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; overflow: auto; max-height: 420px; }
+  .src img { max-width: 100%; max-height: 360px; image-rendering: pixelated; background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+  a.btn { font-size: 13px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); text-decoration: none; }
+  .exs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .ex { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .ex .icon { font-size: 28px; line-height: 1; }
+  .ex .acts { justify-content: start; margin-top: auto; }
+  @media (max-width: 560px) { .src { grid-template-columns: 1fr; } .src .flist { max-height: 160px; } }
+  @media (max-width: 560px) { .game { grid-template-columns: 1fr; } .acts { justify-content: start; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sliqtly Games</h1>
+    <div class="who" id="who"></div>
+  </header>
+
+  <section id="examples" hidden>
+    <h2>Esimerkkipelit</h2>
+    <p class="muted">Pelaa, tai tee esimerkistä oma kopio ja muuta sitä koodieditorissa tai tekoälyavustajalla. Avustaja näkee samat esimerkit Gamesin ohjeessa.</p>
+    <div class="exs" id="exs"></div>
+  </section>
+  <section id="mine" hidden>
+    <h2>Omat pelit <span class="muted" id="count"></span></h2>
+    <div class="err" id="err"></div>
+    <div id="games"></div>
+  </section>
+
+  <section id="agent" hidden>
+    <h2>Tee peli tekoälyllä <span class="tag">kokeilu · vain ylläpitäjä</span> <a class="btn" href="/games/editor" style="float:right">Avaa editori →</a></h2>
+    <p class="muted">Kirjoita, millainen peli tehdään tai mitä muutetaan. <span id="amodel"></span> tekee sen Games-työkaluilla, kokeilee pelin kuvakaappauksilla ja korjaa virheet. Yksi peli maksaa yleensä noin 0,5–2 $.</p>
+    <div class="row"><select id="agame"><option value="">Uusi peli</option></select><button id="anew" hidden>Uusi keskustelu</button></div>
+    <div class="alog" id="alog" hidden></div>
+    <div class="muted" id="ahint"></div>
+    <textarea id="aprompt" maxlength="8000" placeholder="Esim. Tee 4-vuotiaalle peli, jossa napautetaan ilmapalloja, jotka nousevat ylös. Jokaisesta pallosta kuuluu poksahdus."></textarea>
+    <div class="row">
+      <button class="primary" id="arun">Aloita</button>
+      <button id="astop" hidden>Pysäytä</button>
+      <span class="muted cost" id="acost"></span>
+    </div>
+    <div class="err" id="aerr"></div>
+  </section>
+
+  <section id="notInvited" hidden>
+    <h2>Pelien tekeminen on kutsupohjaista</h2>
+    <p id="why"></p>
+    <p class="muted">Pyydä kutsua sivuston ylläpitäjältä. Pelejä voi silti pelata kenen tahansa jakamasta linkistä.</p>
+  </section>
+
+  <section>
+    <h2>Pelien tekeminen tekoälyavustajalla</h2>
+    <p>Pelit tehdään tekoälyavustajalla (esimerkiksi Claude) Sliqtly Gamesin MCP-yhteyden kautta. Avustaja kirjoittaa pelin koodin, kuvat ja äänet, ja peli tallentuu tänne.</p>
+    <p>MCP-osoite: <code id="mcp">https://sliqtly.com/games/mcp</code><button class="copy" id="copyMcp">Kopioi</button></p>
+    <ol>
+      <li><b>Claude</b> (claude.ai tai työpöytäsovellus): Asetukset → Connectors → Add custom connector. Anna nimeksi esim. "Sliqtly Games" ja osoitteeksi yllä oleva MCP-osoite.</li>
+      <li>Kun yhteys pyytää kirjautumista, kirjaudu samalla Google-tilillä kuin tällä sivulla.</li>
+      <li>Pyydä avustajaa: "Tee lapselle peli, jossa…". Avustaja antaa esikatselulinkin, jolla pelin voi kokeilla heti puhelimessa tai selaimessa.</li>
+      <li>Kun peli on valmis, pyydä avustajaa julkaisemaan se tai julkaise se tältä sivulta. Julkaisulinkillä kuka tahansa voi pelata kirjautumatta.</li>
+    </ol>
+    <p class="muted">Muut MCP-asiakkaat (esim. Claude Code, ChatGPT:n kehittäjätila) toimivat samalla osoitteella, jos ne tukevat MCP:tä OAuth-kirjautumisella.</p>
+  </section>
+
+  <section>
+    <h2>Hyvä tietää</h2>
+    <ul class="muted" style="margin:0;padding-left:20px">
+      <li><b>Esikatselulinkki</b> näyttää aina pelin uusimman version ja on tarkoitettu omaan kokeiluun.</li>
+      <li><b>Julkaisulinkki</b> on erillinen salainen linkki jakamista varten. Julkaisun lopettaminen sulkee sen. "Uusi linkki" vaihtaa sen, ja vanha lakkaa toimimasta.</li>
+      <li><b>Piilotettu</b> peli ei pelaa kummastakaan linkistä, ennen kuin näytät sen taas. Pelin tiedostot säilyvät.</li>
+      <li><b>Poistettu</b> peli häviää tiedostoineen pysyvästi.</li>
+      <li>Älä laita peleihin lasten oikeita nimiä, kuvia tai osoitteita: julkaisulinkin saanut voi jakaa sen eteenpäin.</li>
+    </ul>
+  </section>
+</main>
+<script>
+(function () {
+  var err = document.getElementById("err");
+  function call(op, body) {
+    return fetch("/games/api/" + op, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); });
+  }
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+  function copy(text, btn) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+      var t = btn.textContent; btn.textContent = "Kopioitu"; setTimeout(function () { btn.textContent = t; }, 1200);
+    }).catch(function () { window.prompt("Kopioi:", text); });
+  }
+  function link(label, url) {
+    var d = el("div"); d.appendChild(document.createTextNode(label + ": "));
+    var a = el("a", url); a.href = url; a.target = "_blank"; a.rel = "noopener"; d.appendChild(a);
+    var b = el("button", "Kopioi", "copy"); b.onclick = function () { copy(url, b); }; d.appendChild(b);
+    return d;
+  }
+  function act(op, body) {
+    err.textContent = "";
+    return call(op, body).then(load).catch(function (e) { err.textContent = e.message; });
+  }
+  function row(g) {
+    var d = el("div", undefined, "game");
+    var left = el("div");
+    var n = el("span", g.name, "name"); left.appendChild(n);
+    if (g.hidden) left.appendChild(el("span", "piilotettu", "tag hid"));
+    else if (g.published) left.appendChild(el("span", "julkaistu", "tag pub"));
+    // Accepted Downloadable Game: listed in the phone app (⚙️ → Lataa pelejä)
+    var dl = g.downloadable || null;
+    if (!g.hidden && dl && dl.state === "accepted") left.appendChild(el("span", "ladattava v" + dl.version + (dl.asked ? " · uusi pyydetty" : ""), "tag pub"));
+    else if (!g.hidden && dl && dl.state === "asked") left.appendChild(el("span", "ladattavaksi pyydetty", "tag"));
+    var info = el("div", "Muokattu " + new Date(g.updated).toLocaleString("fi-FI") + " · " + g.file_count + " tiedostoa · " + Math.round((g.bytes || 0) / 1024) + " kt", "muted");
+    left.appendChild(info);
+    d.appendChild(left);
+    var acts = el("div", undefined, "acts");
+    function btn(text, cls, fn) { var b = el("button", text, cls); b.onclick = fn; acts.appendChild(b); }
+    if (!g.hidden) {
+      if (g.published) {
+        btn("Lopeta julkaisu", "", function () { act("publish", { game_id: g.game_id, published: false }); });
+        btn("Uusi linkki", "", function () {
+          if (confirm("Tehdäänkö uusi julkaisulinkki? Vanha lakkaa toimimasta.")) act("publish", { game_id: g.game_id, published: true, new_link: true });
+        });
+      } else {
+        btn("Julkaise", "primary", function () {
+          if (confirm("Julkaistaanko \"" + g.name + "\"? Kuka tahansa, jolla on linkki, voi pelata sitä kirjautumatta.")) act("publish", { game_id: g.game_id, published: true });
+        });
+      }
+    }
+    if (!g.hidden) {
+      if (dl && dl.state === "accepted" && !dl.asked) {
+        btn("Pyydä päivitys puhelimiin", "", function () {
+          if (confirm("Pyydetäänkö ylläpitäjää hyväksymään nykyiset tiedostot uutena versiona puhelinsovellukseen?")) act("publish", { game_id: g.game_id, downloadable: true });
+        });
+      }
+      if (dl) btn("Pois puhelinlistalta", "", function () { act("publish", { game_id: g.game_id, downloadable: false }); });
+      else btn("Ladattavaksi puhelimeen", "", function () {
+        if (confirm("Pyydetäänkö \"" + g.name + "\" ladattavaksi RangerGames-puhelinsovellukseen? Ylläpitäjä tarkistaa pelin ensin; hyväksytty peli näkyy kaikille sovelluksen pelilistassa.")) act("publish", { game_id: g.game_id, downloadable: true });
+      });
+    }
+    var sc = el("a", "Muokkaa koodia", "btn"); sc.href = "/games/source?game=" + encodeURIComponent(g.game_id); sc.title = "Pelin lähdekoodi vasemmalla, peli oikealla"; acts.appendChild(sc);
+    if (agentOn) { var ed = el("a", "Muokkaa tekoälyllä", "btn"); ed.href = "/games/editor?game=" + encodeURIComponent(g.game_id); acts.appendChild(ed); }
+    var z = el("a", "Lataa .zip", "btn"); z.href = "/games/api/zip?game_id=" + encodeURIComponent(g.game_id); z.title = "Pelin tiedostot kansiossa games/<nimi>/, kuten RangerGames-repossa"; acts.appendChild(z);
+    btn(g.hidden ? "Näytä" : "Piilota", "", function () { act("hide", { game_id: g.game_id, hidden: !g.hidden }); });
+    btn("Poista", "danger", function () {
+      var name = prompt("Peli ja sen tiedostot poistetaan pysyvästi. Kirjoita pelin nimi vahvistukseksi:\n" + g.name);
+      if (name === null) return;
+      act("delete", { game_id: g.game_id, confirm_name: name });
+    });
+    d.appendChild(acts);
+    var links = el("div", undefined, "links");
+    if (!g.hidden) {
+      links.appendChild(link("Esikatselu", g.preview_url));
+      if (g.published && g.link) links.appendChild(link("Julkaisulinkki", g.link));
+    }
+    d.appendChild(links);
+    return d;
+  }
+  // the example games: play, or a copy of one's own
+  function examples(list, canCopy) {
+    var box = document.getElementById("exs");
+    box.textContent = "";
+    document.getElementById("examples").hidden = !list.length;
+    list.forEach(function (x) {
+      var d = el("div", undefined, "ex");
+      d.appendChild(el("div", x.icon || "🎮", "icon"));
+      d.appendChild(el("div", x.title, "name"));
+      d.appendChild(el("div", x.description || "", "muted"));
+      var acts = el("div", undefined, "acts");
+      var play = el("a", "Pelaa", "btn"); play.href = "/games/x/" + encodeURIComponent(x.name); play.target = "_blank"; play.rel = "noopener"; acts.appendChild(play);
+      if (canCopy) {
+        var b = el("button", "Tee oma kopio", "primary");
+        b.onclick = function () {
+          var name = prompt("Uuden pelin nimi", x.title + " (oma)");
+          if (name === null || !name.trim()) return;
+          b.disabled = true; err.textContent = "";
+          call("from_example", { example: x.name, name: name.trim() }).then(load).then(function () {
+            document.getElementById("mine").scrollIntoView({ behavior: "smooth" });
+          }).catch(function (e) { err.textContent = e.message; }).then(function () { b.disabled = false; });
+        };
+        acts.appendChild(b);
+      }
+      d.appendChild(acts);
+      box.appendChild(d);
+    });
+  }
+  function load() {
+    return call("me").then(function (me) {
+      agentOn = !!me.agent;
+      document.getElementById("who").textContent = (me.name ? me.name + " · " : "") + (me.email || "");
+      if (me.admin) {
+        var a = el("a", "Ylläpito"); a.href = "/games/main/admin"; a.style.marginLeft = "10px"; a.style.color = "var(--accent)";
+        document.getElementById("who").appendChild(a);
+      }
+      if (me.mcp) document.getElementById("mcp").textContent = me.mcp;
+      examples(me.examples || [], me.invited);
+      if (!me.invited) {
+        document.getElementById("notInvited").hidden = false;
+        document.getElementById("mine").hidden = true;
+        document.getElementById("why").textContent = me.why || "";
+        return;
+      }
+      document.getElementById("mine").hidden = false;
+      var list = me.games || [];
+      document.getElementById("count").textContent = list.length + (me.max_games >= 0 ? " / " + me.max_games : "") +
+        (me.tts_month > 0 ? " · puhetta käytetty " + (me.tts_used || 0).toLocaleString("fi-FI") + " / " + me.tts_month.toLocaleString("fi-FI") + " merkkiä tässä kuussa" : "");
+      var box = document.getElementById("games");
+      box.textContent = "";
+      if (!list.length) box.appendChild(el("div", "Ei vielä pelejä. Kytke MCP-yhteys alla olevan ohjeen mukaan ja pyydä avustajaa tekemään peli.", "empty"));
+      list.forEach(function (g) { box.appendChild(row(g)); });
+      if (me.agent) agentShow(me, list);
+    }).catch(function (e) { err.textContent = e.message; document.getElementById("mine").hidden = false; });
+  }
+  // ---- the assistant (admin only for now)
+  var run = null, stopping = false, busy = false, first = true, agentOn = false;
+  function money(x) { return (x || 0).toLocaleString("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $"; }
+  function agentShow(me, list) {
+    document.getElementById("agent").hidden = false;
+    document.getElementById("amodel").textContent = me.agent_model || "Gemini";
+    var sel = document.getElementById("agame"), keep = sel.value;
+    sel.textContent = "";
+    var o = el("option", "Uusi peli"); o.value = ""; sel.appendChild(o);
+    names = {};
+    list.forEach(function (g) { names[g.game_id] = g.name; var o = el("option", "Muokkaa: " + g.name); o.value = g.game_id; sel.appendChild(o); });
+    if (run && run.game_id && !names[run.game_id]) { run = null; remember(); }
+    sel.value = first && run && run.game_id ? run.game_id : names[keep] ? keep : "";
+    first = false;
+    sel.disabled = busy;
+    followUp(false);
+  }
+  var alog = document.getElementById("alog"), aerr = document.getElementById("aerr");
+  // the model's answer: a little Markdown (paragraphs, - lists, **bold**,
+  // *italic*, `code`), its text escaped first
+  function md(text) {
+    function inline(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+        .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>");
+    }
+    var out = [], list = null;
+    text.split(/\n/).forEach(function (line) {
+      var m = /^\s*[-*•]\s+(.*)$/.exec(line);
+      if (m) { if (!list) { list = []; } list.push("<li>" + inline(m[1]) + "</li>"); return; }
+      if (list) { out.push("<ul>" + list.join("") + "</ul>"); list = null; }
+      if (line.trim()) out.push("<p>" + inline(line.replace(/^#+\s*/, "")) + "</p>");
+    });
+    if (list) out.push("<ul>" + list.join("") + "</ul>");
+    var d = el("div", undefined, "t"); d.innerHTML = out.join("");
+    alog.appendChild(d); alog.hidden = false; alog.scrollTop = alog.scrollHeight;
+    return d;
+  }
+  function logLine(text, cls) { var d = el("div", text, cls); alog.appendChild(d); alog.hidden = false; alog.scrollTop = alog.scrollHeight; return d; }
+  var toolNames = { list_games: "Listaa pelit", create_game: "Luo peli", get_game: "Lukee pelin", read_file: "Lukee tiedoston", write_files: "Kirjoittaa", delete_files: "Poistaa tiedostot", rename_game: "Nimeää", speak: "Tekee puheen", screenshot_game: "Kokeilee peliä" };
+  function setBusy(on) {
+    busy = on;
+    document.getElementById("arun").disabled = on;
+    document.getElementById("astop").hidden = !on;
+    document.getElementById("agame").disabled = on;
+  }
+  function step() {
+    if (stopping) { logLine("Pysäytetty. Voit jatkaa kirjoittamalla uuden viestin."); setBusy(false); load(); return; }
+    var t0 = Date.now(), wait = logLine("Miettii…", "muted");
+    fetch(run.step_url, { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify({ run_id: run.run_id, key: run.key }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); })
+      .then(function (s) {
+        wait.textContent = "Kierros " + s.round + " (" + Math.round((Date.now() - t0) / 1000) + " s, " + money(s.step_usd) + ")";
+        if (s.text) md(s.text);
+        (s.log || []).forEach(function (e) {
+          var d = logLine((toolNames[e.tool] || e.tool) + (e.about ? ": " + e.about : "") + (e.error ? " – " + e.error : ""), e.error ? "bad" : "");
+          if (e.png) { var im = el("img"); im.src = "data:image/png;base64," + e.png; d.appendChild(im); }
+        });
+        document.getElementById("acost").textContent = "Tämä ajo " + money(s.cost_usd) + " · kuussa " + money(s.spent_usd) + " / " + money(s.cap_usd);
+        if (s.game_id) { run.game_id = s.game_id; run.preview = s.preview_url; }
+        if (s.done) {
+          if (s.stopped) logLine("Kierrokset loppuivat tältä viestiltä. Voit jatkaa kirjoittamalla uuden viestin.");
+          if (s.preview_url) { var d = logLine("Esikatselu: "); var a = el("a", s.game_name || s.preview_url); a.href = s.preview_url; a.target = "_blank"; a.rel = "noopener"; d.appendChild(a); }
+          setBusy(false);
+          remember();
+          load().then(function () { if (run.game_id) document.getElementById("agame").value = run.game_id; followUp(true); });
+          return;
+        }
+        step();
+      })
+      .catch(function (e) { wait.remove(); aerr.textContent = e.message; setBusy(false); load(); });
+  }
+  document.getElementById("arun").onclick = function () {
+    var p = document.getElementById("aprompt"), text = p.value.trim();
+    if (!text) { p.focus(); return; }
+    aerr.textContent = ""; stopping = false;
+    var body = { prompt: text };
+    var sel = document.getElementById("agame").value;
+    if (run && (sel ? sel === run.game_id : !run.game_id)) { body.run_id = run.run_id; body.key = run.key; }
+    else { run = null; alog.textContent = ""; if (sel) body.game_id = sel; }
+    setBusy(true);
+    logLine(text, "you");
+    call("agent_start", body).then(function (r) {
+      var keep = run && run.game_id;
+      run = r; if (keep) run.game_id = keep;
+      remember();
+      p.value = "";
+      step();
+    }).catch(function (e) { aerr.textContent = e.message; setBusy(false); });
+  };
+  document.getElementById("astop").onclick = function () { stopping = true; this.hidden = true; };
+  // the run goes on with the next message: kept in this browser, so that a
+  // reload can go on with it too
+  function remember() {
+    try { if (run) localStorage.setItem("games.agent.run", JSON.stringify({ run_id: run.run_id, key: run.key, step_url: run.step_url, game_id: run.game_id || "" })); else localStorage.removeItem("games.agent.run"); } catch (e) { }
+  }
+  try { var saved = JSON.parse(localStorage.getItem("games.agent.run") || "null"); if (saved && saved.run_id) run = saved; } catch (e) { }
+  var names = {};
+  // the box shows whether the next message goes on with the run
+  function followUp(focus) {
+    var sel = document.getElementById("agame"), p = document.getElementById("aprompt"), hint = document.getElementById("ahint");
+    var going = run && run.game_id && sel.value === run.game_id;
+    document.getElementById("anew").hidden = !going || busy;
+    document.getElementById("arun").textContent = going ? "Lähetä" : "Aloita";
+    if (going) {
+      hint.textContent = "Jatka peliä " + (names[run.game_id] || "") + ": kirjoita, mitä muutetaan. Avustaja muistaa, mitä on jo tehty.";
+      p.placeholder = "Esim. Tee kiekoista isompia ja lisää ääni, kun joku voittaa.";
+    } else if (sel.value) {
+      hint.textContent = "Muokataan peliä " + (names[sel.value] || "") + ". Avustaja lukee ensin pelin tiedostot.";
+      p.placeholder = "Mitä peliin muutetaan?";
+    } else {
+      hint.textContent = "";
+      p.placeholder = "Esim. Tee 4-vuotiaalle peli, jossa napautetaan ilmapalloja, jotka nousevat ylös. Jokaisesta pallosta kuuluu poksahdus.";
+    }
+    if (focus) { p.focus(); p.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  }
+  document.getElementById("agame").onchange = function () { followUp(false); };
+  document.getElementById("anew").onclick = function () {
+    run = null; remember(); alog.textContent = ""; alog.hidden = true;
+    document.getElementById("acost").textContent = "";
+    followUp(true);
+  };
+  // "Muokkaa tekoälyllä" on a game's row
+  function editWithAI(g) {
+    var sel = document.getElementById("agame");
+    sel.value = g.game_id;
+    followUp(true);
+  }
+
+  document.getElementById("copyMcp").onclick = function () { copy(document.getElementById("mcp").textContent, this); };
+  load();
+})();
+</script>
+</body>
+</html>

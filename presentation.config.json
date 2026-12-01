@@ -1,7 +1,7 @@
 {
   "ranger": {
     "url": "https://github.com/terotests/Ranger",
-    "ref": "claude/laughing-lamport-77aaec-nifty"
+    "ref": "27e0a803484db9315bed274424b68cfd0f4ba3fa"
   },
   "rangergit": {
     "url": "https://github.com/terotests/Ranger",
@@ -13,11 +13,11 @@
   },
   "rangermarkdown": {
     "url": "https://github.com/terotests/RangerMarkdown",
-    "ref": "main"
+    "ref": "9a59855c7ca5fb555cae23dcf2fdaac64cbfe400"
   },
   "rangerpptx": {
     "url": "https://github.com/terotests/RangerPPTX",
-    "ref": "main"
+    "ref": "5193d5570d980c8cb48957dd7d0bd63d1ec55ddf"
   },
   "evgui": {
     "url": "https://github.com/terotests/EVGUI",
@@ -30,6 +30,10 @@
   "designviewer": {
     "url": "https://github.com/terotests/DesignViewer",
     "ref": "main"
+  },
+  "ranger3d": {
+    "url": "https://github.com/terotests/Ranger3D",
+    "ref": "566011bc7157c2997e8863f2179047fad626a557"
   },
   "componentengine": {
     "url": "https://github.com/terotests/componentengine",

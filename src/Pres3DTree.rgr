@@ -750,6 +750,8 @@ class P3Files {
 class Pres3DTree {
     def nodes:[P3Node]
     def warnings:[string]
+    ; <scene3d engine="ranger3d">
+    def ranger3d:boolean false
     ; the camera the world is seen through: the first one, -1 for none
     def camera:int -1
     def lights:int 0
@@ -787,6 +789,14 @@ class Pres3DTree {
 
     sfn materialProps:[string] () {
         return ([] _:string ("color" "metalness" "roughness" "specular" "shininess" "emissive" "emissiveIntensity" "opacity" "transparent" "flatShading" "wireframe" "side" "reflectivity" "attach" "envMapIntensity"))
+    }
+
+    ; A tag or prop this engine does not know: Ranger3D draws more of them
+    ; (engine="ranger3d"), so there it is not said.
+    fn warnUnknown:void (line:string) {
+        if (ranger3d == false) {
+            this.warn(line)
+        }
     }
 
     fn warn:void (line:string) {
@@ -946,6 +956,12 @@ class Pres3DTree {
         def a:JVal (n.get("a"))
         t.roomLight = (t.num(a "ambient" 0.45 "<scene3d>"))
         t.colorLegacy = (t.flag(a "legacy" false))
+        ; engine="ranger3d": the browser draws it with Ranger3D (web/ranger3d.js);
+        ; here (render_slide, exports from the server) its meshes are drawn
+        ; with this engine, without the scene graph's <three> objects
+        if (((a.strOr("engine" "")) == "ranger3d")) {
+            t.ranger3d = true
+        }
         t.kids(n -1 "")
         t.place()
         return t
@@ -982,6 +998,13 @@ class Pres3DTree {
 
     fn object:void (k:JVal parent:int parentKey:string nth:int) {
         def tag:string (k.strOr("t" ""))
+        ; an rg.three command for Ranger3D's scene graph (engine="ranger3d")
+        if (tag == "three") {
+            if (ranger3d == false) {
+                this.warn("<three> is read only in <scene3d engine=\"ranger3d\">")
+            }
+            return
+        }
         def a0:JVal (k.get("a"))
         def a:JVal a0
         if ((a0.isObj()) == false) {
@@ -991,7 +1014,7 @@ class Pres3DTree {
             if (((indexOf (Pres3DTree.geometryTags()) tag) >= 0) || ((indexOf (Pres3DTree.materialTags()) tag) >= 0)) {
                 this.warn(("<" + tag + "> goes inside a <mesh>"))
             } {
-                this.warn(("<" + tag + "> is not a 3-D object here (" + (join (Pres3DTree.shownTags()) ", ") + ")"))
+                this.warnUnknown(("<" + tag + "> is not a 3-D object here (" + (join (Pres3DTree.shownTags()) ", ") + ")"))
             }
             return
         }
@@ -1591,7 +1614,7 @@ class Pres3DTree {
                 this.warn((where + ": " + key + " belongs on its material, <meshStandardMaterial " + key + "={…} />"))
                 continue
             }
-            this.warn((where + ": " + key + " is not a prop of " + tag))
+            this.warnUnknown((where + ": " + key + " is not a prop of " + tag))
         }
     }
 
@@ -1628,7 +1651,7 @@ class Pres3DTree {
                 this.warn((where + ": <" + tag + "> inside a <mesh>; put it in a <group> beside it"))
                 continue
             }
-            this.warn((where + ": <" + tag + "> is not a geometry or a material"))
+            this.warnUnknown((where + ": <" + tag + "> is not a geometry or a material"))
         }
         if ((strlen p.geo) == 0) {
             ; Three's default mesh: a 1 x 1 x 1 box
@@ -1693,7 +1716,7 @@ class Pres3DTree {
             def key:string (itemAt a.keys k)
             k = (k + 1)
             if ((key != "args") && (key != "attach")) {
-                this.warn(("<" + tag + ">: " + key + " is not a prop of it; give its sizes in args={[…]}"))
+                this.warnUnknown(("<" + tag + ">: " + key + " is not a prop of it; give its sizes in args={[…]}"))
             }
         }
         return d
@@ -1731,7 +1754,7 @@ class Pres3DTree {
             def key:string (itemAt a.keys i)
             i = (i + 1)
             if ((indexOf known key) < 0) {
-                this.warn((where + ": " + key + " is not a prop of " + tag))
+                this.warnUnknown((where + ": " + key + " is not a prop of " + tag))
             }
         }
     }
