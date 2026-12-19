@@ -9,7 +9,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.app.role.RoleManager;
 import android.os.UserManager;
+import android.telecom.TelecomManager;
 import android.util.Log;
 
 import java.util.ArrayList;
@@ -27,7 +29,7 @@ final class Policy {
     static final String TAG = "Kotivahti";
 
     /** the kiosk's tiles, in order */
-    static final String[] ALLOWED = {"fi.rangergames", "fi.sliqtly.warden"};
+    static final String[] ALLOWED = {"fi.rangergames", "fi.rangergames.solarpilot", "fi.rangergames.deepdiver", "fi.sliqtly.warden"};
 
     /** hidden on every device; more per device with the CONFIG broadcast (hide=...) */
     static final String[] HIDDEN = {
@@ -46,10 +48,8 @@ final class Policy {
         "com.sec.android.app.kidshome", "com.samsung.android.kidsinstaller",
     };
 
-    /** the restrictions that hold also in the parent's mode */
+    /** the restrictions that hold also in the parent's mode; calls and SMS: see apply() */
     static final String[] RESTRICTIONS = {
-        UserManager.DISALLOW_OUTGOING_CALLS,
-        UserManager.DISALLOW_SMS,
         UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
         UserManager.DISALLOW_FACTORY_RESET,
         UserManager.DISALLOW_SAFE_BOOT,
@@ -106,7 +106,25 @@ final class Policy {
         s.addAll(list(prefs(c).getString("hide", null)));
         s.removeAll(list(prefs(c).getString("unhide", null)));
         s.removeAll(allowed(c));
+        String dialer = dialer(c);
+        if (calls(c) && dialer != null) s.remove(dialer);
         return s;
+    }
+
+    /** the system's phone app: it shows the call screen, so it must run in the kiosk while calls are on */
+    static String dialer(Context c) {
+        TelecomManager tm = (TelecomManager) c.getSystemService(Context.TELECOM_SERVICE);
+        return tm == null ? null : tm.getSystemDialerPackage();
+    }
+
+    /**
+     * Calls are on when a family number may call and every outgoing call is
+     * checked by Redirect (its role is given from the Mac); otherwise
+     * DISALLOW_OUTGOING_CALLS blocks them all.
+     */
+    static boolean calls(Context c) {
+        RoleManager rm = (RoleManager) c.getSystemService(Context.ROLE_SERVICE);
+        return Contacts.anyCall(c) && rm != null && rm.isRoleHeld(RoleManager.ROLE_CALL_REDIRECTION);
     }
 
     /** apply() off the main thread: the DNS check may use the network */
@@ -129,10 +147,19 @@ final class Policy {
         ComponentName a = admin(c);
 
         for (String r : RESTRICTIONS) d.addUserRestriction(a, r);
+        boolean calls = calls(c);
+        restrict(d, a, UserManager.DISALLOW_OUTGOING_CALLS, !calls);
+        restrict(d, a, UserManager.DISALLOW_SMS, !Contacts.anySms(c));
+        // the family screen calls and texts by itself
+        for (String p : new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS}) {
+            d.setPermissionGrantState(a, c.getPackageName(), p, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+        }
 
         List<String> kiosk = new ArrayList<>();
         kiosk.add(c.getPackageName());
         kiosk.addAll(allowed(c));
+        String dialer = dialer(c);
+        if (calls && dialer != null) kiosk.add(dialer);
         d.setLockTaskPackages(a, kiosk.toArray(new String[0]));
         // home and the power menu work; notifications and recent apps do not
         d.setLockTaskFeatures(a, DevicePolicyManager.LOCK_TASK_FEATURE_HOME
@@ -147,6 +174,7 @@ final class Policy {
         for (String p : hidden(c)) hide(d, a, p, true);
         for (String p : list(prefs(c).getString("unhide", null))) hide(d, a, p, false);
         for (String p : allowed(c)) hide(d, a, p, false);
+        if (calls && dialer != null) hide(d, a, dialer, false);
 
         // Warden shows the nearest stops by the device's rough place
         try {
@@ -171,6 +199,11 @@ final class Policy {
         d.setSystemUpdatePolicy(a, SystemUpdatePolicy.createWindowedInstallPolicy(120, 300));
     }
 
+    private static void restrict(DevicePolicyManager d, ComponentName a, String r, boolean on) {
+        if (on) d.addUserRestriction(a, r);
+        else d.clearUserRestriction(a, r);
+    }
+
     private static void hide(DevicePolicyManager d, ComponentName a, String p, boolean on) {
         try {
             d.setApplicationHidden(a, p, on);
@@ -185,6 +218,9 @@ final class Policy {
         DevicePolicyManager d = dpm(c);
         ComponentName a = admin(c);
         for (String r : RESTRICTIONS) d.clearUserRestriction(a, r);
+        d.clearUserRestriction(a, UserManager.DISALLOW_OUTGOING_CALLS);
+        d.clearUserRestriction(a, UserManager.DISALLOW_SMS);
+        for (String p : HIDDEN) hide(d, a, p, false);
         for (String p : hidden(c)) hide(d, a, p, false);
         d.setLockTaskPackages(a, new String[0]);
         d.clearPackagePersistentPreferredActivities(a, c.getPackageName());

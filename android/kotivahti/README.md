@@ -3,16 +3,24 @@
 The family's own controller for a child's Android device, without Family
 Link or Samsung Kids. Kotivahti is the device's **Device Owner**:
 
-- **Kiosk**: its home shows big tiles for RangerGames (`fi.rangergames`) and
-  Warden (`fi.sliqtly.warden`); only these open. No notifications, no recent
-  apps, no Settings.
+- **Kiosk**: its home shows big tiles for RangerGames (`fi.rangergames`),
+  Solar Pilot, DeepDiver and Warden (`fi.sliqtly.warden`), those installed;
+  only these open. No notifications, no recent apps, no Settings.
+- **Family screen** ("Perhe" tile): the family's people (mother, father,
+  grandma...) as big cards: Call, ready phrases ("Tule hakemaan minut"...),
+  a text box and the messages with that person. The parent adds the names
+  and numbers in the parent's mode ("Perheen numerot"); they are kept only
+  on the device, never in this repository. Outgoing calls go only to these
+  numbers (CallRedirectionService), incoming calls and messages only from
+  them; other messages are not shown anywhere.
 - **Parent's PIN**: hold the top right corner for 5 s, type the PIN → 15 min
   of the parent's time (Settings, +15 min, change PIN, lock now, give the
   device back). The PIN is set on the first start or from the Mac, and kept
   as a salted PBKDF2 hash. Five wrong tries lock it for a minute.
-- **No calls or SMS**: `DISALLOW_OUTGOING_CALLS`, `DISALLOW_SMS`, incoming
-  calls rejected by the call screening role. Emergency calls always work.
-  Mobile data and Wi-Fi work as usual.
+- **No other calls or SMS**: with no family numbers `DISALLOW_OUTGOING_CALLS`
+  and `DISALLOW_SMS` hold; incoming calls from others are rejected by the
+  call screening role. Emergency calls always work. Mobile data and Wi-Fi
+  work as usual.
 - **Other apps hidden** (`setApplicationHidden`): browsers, search, stores,
   video, dialer, messages. Also `DISALLOW_INSTALL_UNKNOWN_SOURCES`,
   `DISALLOW_FACTORY_RESET`, `DISALLOW_SAFE_BOOT`, `DISALLOW_ADD_USER`.
@@ -28,7 +36,7 @@ Link or Samsung Kids. Kotivahti is the device's **Device Owner**:
     ./setup-device.sh inventory          # check the model and the package list
     # remove every account on the device: Settings → Accounts (or factory reset, skipping accounts)
     ./setup-device.sh install            # Kotivahti + Warden from the latest main builds
-    ./setup-device.sh owner
+    ./setup-device.sh owner              # also the call screening and redirection roles
     ./setup-device.sh pin 4821           # or type it on the device
     ./setup-device.sh screensaver
     ./setup-device.sh uninstall remove-samsung.txt   # optional; edit the list from the inventory first

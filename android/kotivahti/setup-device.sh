@@ -5,6 +5,7 @@
 #   setup-device.sh inventory          model, Android, accounts, packages → ~/tmp/kotivahti/<serial>/
 #   setup-device.sh install [apk]      Kotivahti + Warden (latest main builds) or the given APK
 #   setup-device.sh owner              make Kotivahti the Device Owner (no accounts on the device!)
+#   setup-device.sh roles              call screening + call redirection roles (family calls)
 #   setup-device.sh pin 4821           set the parent's PIN
 #   setup-device.sh config --es hide a,b --es unhide c ...   any CONFIG extras (see Config.java)
 #   setup-device.sh screensaver        Warden's calendar as the screensaver while charging
@@ -23,6 +24,13 @@ mkdir -p "$DIR"
 
 cfg() {
     adb shell am broadcast -n $PKG/.Config -a $PKG.CONFIG "$@" | sed -n 's/.*data="\(.*\)"/\1/p'
+}
+
+# incoming calls screened, outgoing calls checked: only the family's numbers
+roles() {
+    adb shell cmd role add-role-holder android.app.role.CALL_SCREENING $PKG || true
+    adb shell cmd role add-role-holder android.app.role.CALL_REDIRECTION $PKG || true
+    cfg >/dev/null   # policies again: calls go on once the roles are there
 }
 
 cmd=${1:-status}
@@ -59,10 +67,13 @@ owner)
         exit 1
     fi
     adb shell dpm set-device-owner $PKG/.Admin
-    # incoming calls rejected
-    adb shell cmd role add-role-holder android.app.role.CALL_SCREENING $PKG || true
+    roles
+
     adb shell am start -n $PKG/.HomeActivity
     echo "Kotivahti is the owner. Next: the PIN on the device or 'setup-device.sh pin <4-8 numbers>'."
+    ;;
+roles)
+    roles
     ;;
 pin)
     cfg --es pin "$1"

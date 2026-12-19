@@ -3,7 +3,9 @@ package fi.sliqtly.kotivahti;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -28,7 +30,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 /**
  * The device's home. In the kiosk: big tiles for the allowed apps, nothing
@@ -54,10 +58,24 @@ public class HomeActivity extends Activity {
         Policy.applyAsync(this, null);
     }
 
+    private final BroadcastReceiver changed = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            show();
+        }
+    };
+
     @Override
     protected void onResume() {
         super.onResume();
+        registerReceiver(changed, new IntentFilter(FamilyActivity.CHANGED), Context.RECEIVER_NOT_EXPORTED);
         show();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        unregisterReceiver(changed);
     }
 
     @Override
@@ -95,16 +113,39 @@ public class HomeActivity extends Activity {
         if (!Policy.owner(this)) {
             col.addView(text("Kotivahti ei vielä hallitse laitetta: aja setup-device.sh Macilta.", 16));
         }
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER);
-        row.setOrientation(getResources().getConfiguration().screenWidthDp > getResources().getConfiguration().screenHeightDp
-                ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        List<View> tiles = new ArrayList<>();
+        if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
         for (String p : Policy.allowed(this)) {
             View t = tile(p);
-            if (t != null) row.addView(t);
+            if (t != null) tiles.add(t);
         }
-        col.addView(row);
-        return col;
+        // 3 tiles a row lying down, 2 standing
+        int per = getResources().getConfiguration().screenWidthDp > getResources().getConfiguration().screenHeightDp ? 3 : 2;
+        LinearLayout row = null;
+        for (int i = 0; i < tiles.size(); i++) {
+            if (i % per == 0) {
+                row = new LinearLayout(this);
+                row.setGravity(Gravity.CENTER);
+                col.addView(row);
+            }
+            row.addView(tiles.get(i));
+        }
+        ScrollView s = new ScrollView(this);
+        s.setFillViewport(true);
+        s.addView(col);
+        return s;
+    }
+
+    /** the family screen: calls and messages to the family's numbers */
+    private View familyTile() {
+        int unread = Contacts.unread(this);
+        View t = tileView(getDrawable(R.drawable.family), unread > 0 ? "Perhe (" + unread + ")" : "Perhe");
+        t.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, FamilyActivity.class));
+            }
+        });
+        return t;
     }
 
     private View tile(final String pkg) {
@@ -120,6 +161,16 @@ public class HomeActivity extends Activity {
         } catch (PackageManager.NameNotFoundException e) {
             return null;
         }
+        View t = tileView(icon, label);
+        t.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+        });
+        return t;
+    }
+
+    private View tileView(Drawable icon, String label) {
         LinearLayout t = new LinearLayout(this);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER);
@@ -127,18 +178,13 @@ public class HomeActivity extends Activity {
         t.setBackground(rounded(TILE));
         ImageView iv = new ImageView(this);
         iv.setImageDrawable(icon);
-        t.addView(iv, new LinearLayout.LayoutParams(dp(128), dp(128)));
+        t.addView(iv, new LinearLayout.LayoutParams(dp(112), dp(112)));
         TextView tv = text(label, 26);
         tv.setPadding(0, dp(12), 0, 0);
         t.addView(tv);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(240), dp(240));
-        lp.setMargins(dp(20), dp(20), dp(20), dp(20));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(220), dp(220));
+        lp.setMargins(dp(14), dp(14), dp(14), dp(14));
         t.setLayoutParams(lp);
-        t.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            }
-        });
         return t;
     }
 
@@ -149,6 +195,11 @@ public class HomeActivity extends Activity {
         col.addView(button("Asetukset", new Runnable() {
             public void run() {
                 startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+        }));
+        col.addView(button("Perheen numerot", new Runnable() {
+            public void run() {
+                startActivity(new Intent(HomeActivity.this, FamilyActivity.class).putExtra(FamilyActivity.EDIT, true));
             }
         }));
         col.addView(button("+" + Parent.MINUTES + " min", new Runnable() {

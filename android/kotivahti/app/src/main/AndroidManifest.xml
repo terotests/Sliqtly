@@ -3,6 +3,12 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- the private DNS check (setGlobalPrivateDnsModeSpecifiedHost) asks the host over the network -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- the family screen: calls and text messages to the family's numbers only
+         (granted by Kotivahti itself as the Device Owner) -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <!-- the allowed apps' tiles: their names and icons -->
     <queries>
         <intent>
@@ -31,6 +37,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- the family's people: call, ready phrases, messages; the parent edits the list -->
+        <activity
+            android:name=".FamilyActivity"
+            android:exported="false"
+            android:lockTaskMode="if_whitelisted"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- Device Owner: adb shell dpm set-device-owner fi.sliqtly.kotivahti/.Admin -->
         <receiver
@@ -76,5 +89,26 @@
                 <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>
         </service>
+
+        <!-- outgoing calls: only to the family's numbers (role: adb shell cmd role
+             add-role-holder android.app.role.CALL_REDIRECTION fi.sliqtly.kotivahti) -->
+        <service
+            android:name=".Redirect"
+            android:exported="true"
+            android:permission="android.permission.BIND_CALL_REDIRECTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallRedirectionService" />
+            </intent-filter>
+        </service>
+
+        <!-- text messages from the family's numbers, for the family screen -->
+        <receiver
+            android:name=".SmsIn"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
