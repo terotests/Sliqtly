@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- the private DNS check (setGlobalPrivateDnsModeSpecifiedHost) asks the host over the network -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- the allowed apps' tiles: their names and icons -->
     <queries>
         <intent>
