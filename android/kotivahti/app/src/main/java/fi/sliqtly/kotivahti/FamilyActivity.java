@@ -3,6 +3,7 @@ package fi.sliqtly.kotivahti;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -26,6 +27,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -53,6 +55,8 @@ public class FamilyActivity extends Activity {
 
     private LinearLayout col;
     private String open; // the person shown, or null for the list
+    private EditText box; // the message being written, kept over a redraw
+    private String draft = "";
     private boolean edit;
 
     private final BroadcastReceiver changed = new BroadcastReceiver() {
@@ -99,6 +103,8 @@ public class FamilyActivity extends Activity {
     }
 
     private void show() {
+        if (box != null) draft = box.getText().toString();
+        box = null;
         col.removeAllViews();
         if (edit) editList();
         else if (open != null && Contacts.get(this, open) != null) person(Contacts.get(this, open));
@@ -121,6 +127,7 @@ public class FamilyActivity extends Activity {
             card.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             card.setOnClickListener(v -> {
                 open = k.id;
+                draft = "";
                 show();
             });
             col.addView(card);
@@ -133,8 +140,9 @@ public class FamilyActivity extends Activity {
         col.addView(text(k.name, 34));
         if (k.call) col.addView(button("📞  Soita", GREEN, () -> call(k)));
         if (!k.sms) return;
-        for (final String p : PHRASES) col.addView(button(p, CARD, () -> send(k, p)));
-        final EditText box = new EditText(this);
+        for (final String p : PHRASES) col.addView(button(p, CARD, () -> send(k, p, false)));
+        box = new EditText(this);
+        box.setText(draft);
         box.setHint("Kirjoita viesti");
         box.setTextSize(22);
         box.setTextColor(INK);
@@ -143,7 +151,7 @@ public class FamilyActivity extends Activity {
         col.addView(box, wide(ViewGroup.LayoutParams.WRAP_CONTENT));
         col.addView(button("Lähetä", ACCENT, () -> {
             String t = box.getText().toString().trim();
-            if (!t.isEmpty()) send(k, t);
+            if (!t.isEmpty()) send(k, t, true);
         }));
         List<Contacts.Message> msgs = Contacts.messages(this, k.id);
         for (int i = msgs.size() - 1; i >= 0; i--) col.addView(bubble(msgs.get(i)));
@@ -162,7 +170,7 @@ public class FamilyActivity extends Activity {
         }
     }
 
-    private void send(final Contacts.Contact k, final String text) {
+    private void send(final Contacts.Contact k, final String text, final boolean typed) {
         if (checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
             info("Viestit eivät ole vielä käytössä tällä laitteella.");
             return;
@@ -173,8 +181,18 @@ public class FamilyActivity extends Activity {
                 .setPositiveButton("Lähetä", (d, w) -> {
                     try {
                         SmsManager sms = getSystemService(SmsManager.class);
-                        sms.sendMultipartTextMessage(k.number, null, sms.divideMessage(text), null, null);
-                        Contacts.addMessage(this, k.id, true, text);
+                        long t = Contacts.addMessage(this, k.id, true, text);
+                        ArrayList<String> parts = sms.divideMessage(text);
+                        ArrayList<PendingIntent> sent = new ArrayList<>();
+                        PendingIntent pi = PendingIntent.getBroadcast(this, (int) t,
+                                new Intent(this, SmsSent.class).putExtra("id", k.id).putExtra("time", t),
+                                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                        for (int i = 0; i < parts.size(); i++) sent.add(pi);
+                        sms.sendMultipartTextMessage(k.number, null, parts, sent, null);
+                        if (typed) {
+                            draft = "";
+                            if (box != null) box.setText("");
+                        }
                     } catch (Exception e) {
                         info("Viesti ei lähtenyt.");
                     }
@@ -187,6 +205,7 @@ public class FamilyActivity extends Activity {
     // --- the parent's editor ---
 
     private void editList() {
+        draft = "";
         col.addView(back("← Vanhemman tila", true));
         col.addView(text("Perheen numerot", 30));
         col.addView(text("Lapsi voi soittaa ja lähettää viestin vain näihin numeroihin, ja vain näistä tulevat puhelut ja viestit näkyvät. Numerot tallentuvat vain tähän laitteeseen.", 16));
@@ -257,7 +276,8 @@ public class FamilyActivity extends Activity {
     }
 
     private View bubble(Contacts.Message m) {
-        TextView t = text(m.text + "\n" + DateFormat.format("d.M. HH:mm", new Date(m.time)), 20);
+        TextView t = text(m.text + "\n" + (m.failed ? "⚠ ei lähtenyt · " : "")
+                + DateFormat.format("d.M. HH:mm", new Date(m.time)), 20);
         t.setGravity(m.out ? Gravity.END : Gravity.START);
         t.setPadding(dp(16), dp(10), dp(16), dp(10));
         t.setBackground(rounded(m.out ? Color.parseColor("#1F6E4A") : CARD));

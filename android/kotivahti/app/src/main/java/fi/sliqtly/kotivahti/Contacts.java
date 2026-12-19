@@ -31,6 +31,7 @@ final class Contacts {
     static final class Message {
         long time;
         boolean out;
+        boolean failed;
         String text;
     }
 
@@ -133,6 +134,7 @@ final class Contacts {
                 m.time = o.getLong("t");
                 m.out = o.getBoolean("out");
                 m.text = o.getString("text");
+                m.failed = o.optBoolean("failed", false);
                 out.add(m);
             }
         } catch (JSONException e) {
@@ -141,10 +143,12 @@ final class Contacts {
         return out;
     }
 
-    static synchronized void addMessage(Context c, String id, boolean out, String text) {
+    /** @return the message's time, which names it for markFailed */
+    static synchronized long addMessage(Context c, String id, boolean out, String text) {
+        long now = System.currentTimeMillis();
         try {
             JSONArray a = new JSONArray(Policy.prefs(c).getString("msg_" + id, "[]"));
-            a.put(new JSONObject().put("t", System.currentTimeMillis()).put("out", out).put("text", text));
+            a.put(new JSONObject().put("t", now).put("out", out).put("text", text));
             JSONArray kept = new JSONArray();
             for (int i = Math.max(0, a.length() - MAX_MESSAGES); i < a.length(); i++) kept.put(a.get(i));
             Policy.prefs(c).edit().putString("msg_" + id, kept.toString()).commit();
@@ -155,6 +159,21 @@ final class Contacts {
             List<Contact> list = all(c);
             for (Contact k : list) if (k.id.equals(id)) k.unread++;
             save(c, list);
+        }
+        return now;
+    }
+
+    static synchronized void markFailed(Context c, String id, long time) {
+        if (id == null) return;
+        try {
+            JSONArray a = new JSONArray(Policy.prefs(c).getString("msg_" + id, "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                if (o.getLong("t") == time && o.getBoolean("out")) o.put("failed", true);
+            }
+            Policy.prefs(c).edit().putString("msg_" + id, a.toString()).commit();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
         }
     }
 

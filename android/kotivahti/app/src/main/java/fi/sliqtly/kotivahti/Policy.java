@@ -151,7 +151,8 @@ final class Policy {
         restrict(d, a, UserManager.DISALLOW_OUTGOING_CALLS, !calls);
         restrict(d, a, UserManager.DISALLOW_SMS, !Contacts.anySms(c));
         // the family screen calls and texts by itself
-        for (String p : new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS}) {
+        for (String p : new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS,
+                Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_PHONE_STATE}) {
             d.setPermissionGrantState(a, c.getPackageName(), p, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
         }
 
@@ -160,6 +161,8 @@ final class Policy {
         kiosk.addAll(allowed(c));
         String dialer = dialer(c);
         if (calls && dialer != null) kiosk.add(dialer);
+        // Samsung's call screen is its own package
+        if (calls) kiosk.add("com.samsung.android.incallui");
         d.setLockTaskPackages(a, kiosk.toArray(new String[0]));
         // home and the power menu work; notifications and recent apps do not
         d.setLockTaskFeatures(a, DevicePolicyManager.LOCK_TASK_FEATURE_HOME
