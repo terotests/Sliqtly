@@ -1,0 +1,52 @@
+# Kotivahti (android/kotivahti): the family's Device Owner app for a child's
+# device (kiosk, parent PIN, no calls or SMS). Builds the APK; on main it is
+# kept as the release "kotivahti-android-latest" (setup-device.sh install).
+name: Kotivahti Android
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/kotivahti/**", ".github/workflows/kotivahti-android.yml"]
+  pull_request:
+    paths: ["android/kotivahti/**", ".github/workflows/kotivahti-android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kotivahti-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: APK
+        working-directory: android/kotivahti
+        run: gradle --no-daemon assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kotivahti-apk
+          path: android/kotivahti/app/build/outputs/apk/release/*.apk
+      - name: Publish the APK (release "kotivahti-android-latest")
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/kotivahti/app/build/outputs/apk/release/app-release.apk Kotivahti.apk
+          gh release view kotivahti-android-latest >/dev/null 2>&1 || \
+            gh release create kotivahti-android-latest --prerelease --title "Kotivahti Android (latest main)" \
+              --notes "Kotivahti, the Device Owner app for a child's device. Built by CI from main."
+          gh release upload kotivahti-android-latest Kotivahti.apk --clobber
+          gh release edit kotivahti-android-latest --notes "Kotivahti, the Device Owner app for a child's device. Built by CI from main ${GITHUB_SHA::7}. Install from the Mac: android/kotivahti/setup-device.sh install."

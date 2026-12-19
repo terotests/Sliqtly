@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- two people and a speech bubble: the family screen's tile -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp" android:height="128dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#2E9E5B" android:pathData="M16,2h32a14,14 0,0 1,14 14v32a14,14 0,0 1,-14 14h-32a14,14 0,0 1,-14 -14v-32a14,14 0,0 1,14 -14z" />
+    <path android:fillColor="#FFF8EF" android:pathData="M22,22m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0" />
+    <path android:fillColor="#FFF8EF" android:pathData="M10,48C10,38 15,33 22,33C29,33 34,38 34,48Z" />
+    <path android:fillColor="#FFF8EF" android:pathData="M42,26m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+    <path android:fillColor="#FFF8EF" android:pathData="M32,48C32,40 36,35 42,35C48,35 52,40 52,48Z" />
+    <path android:fillColor="#E4572E" android:pathData="M36,6h20a4,4 0,0 1,4 4v8a4,4 0,0 1,-4 4h-12l-6,5v-5h-2a4,4 0,0 1,-4 -4v-8a4,4 0,0 1,4 -4z" />
+</vector>

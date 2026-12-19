@@ -1,0 +1,44 @@
+// Kotivahti: the family's own device controller for a child's Android device
+// (Device Owner). Kiosk home with the allowed apps (RangerGames, Warden),
+// a parent PIN, no calls or SMS, other apps hidden. Plain Android, no
+// libraries. Built by .github/workflows/kotivahti-android.yml.
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "fi.sliqtly.kotivahti"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "fi.sliqtly.kotivahti"
+        // Android 10: private DNS, lock task features, call screening
+        minSdk 29
+        targetSdk 34
+        versionCode 2
+        versionName "1.1.0"
+    }
+
+    // One public key for every build: a Device Owner app is updated with
+    // `adb install -r`, which needs the same key as the first install.
+    signingConfigs {
+        sideload {
+            storeFile file("../sideload.keystore")
+            storePassword "kotivahti"
+            keyAlias "kotivahti"
+            keyPassword "kotivahti"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.sideload
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

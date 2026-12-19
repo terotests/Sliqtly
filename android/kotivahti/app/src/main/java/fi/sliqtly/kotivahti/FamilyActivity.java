@@ -1,0 +1,346 @@
+package fi.sliqtly.kotivahti;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.telecom.TelecomManager;
+import android.telephony.SmsManager;
+import android.text.InputType;
+import android.text.format.DateFormat;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.Date;
+import java.util.List;
+
+/**
+ * The child's family screen: the family's people as big cards; a card has
+ * Call, ready phrases, a text box and the messages with that person. With
+ * EDIT (from the parent's mode) the same screen adds, changes and removes
+ * people instead.
+ */
+public class FamilyActivity extends Activity {
+    static final String EDIT = "edit";
+    static final String CHANGED = "fi.sliqtly.kotivahti.CHANGED";
+
+    private static final int INK = Color.parseColor("#FFF8EF");
+    private static final int CARD = Color.parseColor("#24507A");
+    private static final int GREEN = Color.parseColor("#2E9E5B");
+    private static final int ACCENT = Color.parseColor("#E4572E");
+    private static final int[] COLORS = {
+        Color.parseColor("#E4572E"), Color.parseColor("#2E9E5B"), Color.parseColor("#8E5EC7"),
+        Color.parseColor("#D9A21B"), Color.parseColor("#2B8BC6"), Color.parseColor("#C2477A"),
+    };
+    private static final String[] PHRASES = {
+        "Tule hakemaan minut", "Olen kotona", "Soita minulle", "Rakastan sinua", "Milloin tulet kotiin?",
+    };
+
+    private LinearLayout col;
+    private String open; // the person shown, or null for the list
+    private boolean edit;
+
+    private final BroadcastReceiver changed = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            show();
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        edit = getIntent().getBooleanExtra(EDIT, false) && Parent.active(this);
+        ScrollView s = new ScrollView(this);
+        col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding(dp(20), dp(24), dp(20), dp(24));
+        s.addView(col);
+        setContentView(s);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        registerReceiver(changed, new IntentFilter(CHANGED), Context.RECEIVER_NOT_EXPORTED);
+        show();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        unregisterReceiver(changed);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (open != null && !edit) {
+            open = null;
+            show();
+        } else {
+            finish();
+        }
+    }
+
+    private void show() {
+        col.removeAllViews();
+        if (edit) editList();
+        else if (open != null && Contacts.get(this, open) != null) person(Contacts.get(this, open));
+        else list();
+    }
+
+    // --- the child's screens ---
+
+    private void list() {
+        open = null;
+        col.addView(back("← Koti", true));
+        List<Contacts.Contact> all = Contacts.all(this);
+        if (all.isEmpty()) col.addView(text("Ei vielä ketään. Vanhempi lisää numerot vanhemman tilassa.", 20));
+        for (int i = 0; i < all.size(); i++) {
+            final Contacts.Contact k = all.get(i);
+            LinearLayout card = row(COLORS[i % COLORS.length]);
+            card.addView(badge(k.name, CARD));
+            TextView name = text(k.name + (k.unread > 0 ? "  (" + k.unread + " uutta)" : ""), 28);
+            name.setGravity(Gravity.CENTER_VERTICAL);
+            card.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            card.setOnClickListener(v -> {
+                open = k.id;
+                show();
+            });
+            col.addView(card);
+        }
+    }
+
+    private void person(final Contacts.Contact k) {
+        Contacts.markRead(this, k.id);
+        col.addView(back("← Takaisin", false));
+        col.addView(text(k.name, 34));
+        if (k.call) col.addView(button("📞  Soita", GREEN, () -> call(k)));
+        if (!k.sms) return;
+        for (final String p : PHRASES) col.addView(button(p, CARD, () -> send(k, p)));
+        final EditText box = new EditText(this);
+        box.setHint("Kirjoita viesti");
+        box.setTextSize(22);
+        box.setTextColor(INK);
+        box.setHintTextColor(Color.parseColor("#9FB3C8"));
+        box.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        col.addView(box, wide(ViewGroup.LayoutParams.WRAP_CONTENT));
+        col.addView(button("Lähetä", ACCENT, () -> {
+            String t = box.getText().toString().trim();
+            if (!t.isEmpty()) send(k, t);
+        }));
+        List<Contacts.Message> msgs = Contacts.messages(this, k.id);
+        for (int i = msgs.size() - 1; i >= 0; i--) col.addView(bubble(msgs.get(i)));
+    }
+
+    private void call(Contacts.Contact k) {
+        if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            info("Soittaminen ei ole vielä käytössä tällä laitteella.");
+            return;
+        }
+        try {
+            TelecomManager tm = (TelecomManager) getSystemService(Context.TELECOM_SERVICE);
+            tm.placeCall(Uri.fromParts("tel", k.number, null), new Bundle());
+        } catch (Exception e) {
+            info("Soitto ei onnistunut.");
+        }
+    }
+
+    private void send(final Contacts.Contact k, final String text) {
+        if (checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+            info("Viestit eivät ole vielä käytössä tällä laitteella.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Lähetä " + k.name + "?")
+                .setMessage(text)
+                .setPositiveButton("Lähetä", (d, w) -> {
+                    try {
+                        SmsManager sms = getSystemService(SmsManager.class);
+                        sms.sendMultipartTextMessage(k.number, null, sms.divideMessage(text), null, null);
+                        Contacts.addMessage(this, k.id, true, text);
+                    } catch (Exception e) {
+                        info("Viesti ei lähtenyt.");
+                    }
+                    show();
+                })
+                .setNegativeButton("Peruuta", null)
+                .show();
+    }
+
+    // --- the parent's editor ---
+
+    private void editList() {
+        col.addView(back("← Vanhemman tila", true));
+        col.addView(text("Perheen numerot", 30));
+        col.addView(text("Lapsi voi soittaa ja lähettää viestin vain näihin numeroihin, ja vain näistä tulevat puhelut ja viestit näkyvät. Numerot tallentuvat vain tähän laitteeseen.", 16));
+        for (final Contacts.Contact k : Contacts.all(this)) {
+            String what = (k.call ? "puhelut" : "") + (k.call && k.sms ? " + " : "") + (k.sms ? "viestit" : "");
+            col.addView(button(k.name + "  ·  " + k.number + "  ·  " + what, CARD, () -> form(k)));
+        }
+        col.addView(button("+ Lisää henkilö", GREEN, () -> form(new Contacts.Contact())));
+    }
+
+    private void form(final Contacts.Contact k) {
+        LinearLayout f = new LinearLayout(this);
+        f.setOrientation(LinearLayout.VERTICAL);
+        f.setPadding(dp(16), dp(8), dp(16), 0);
+        final EditText name = field("Nimi (esim. Äiti, Mummo)", k.name, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        final EditText number = field("Puhelinnumero", k.number, InputType.TYPE_CLASS_PHONE);
+        final CheckBox call = new CheckBox(this);
+        call.setText("Saa soittaa");
+        call.setChecked(k.call);
+        final CheckBox sms = new CheckBox(this);
+        sms.setText("Saa lähettää viestejä");
+        sms.setChecked(k.sms);
+        f.addView(name);
+        f.addView(number);
+        f.addView(call);
+        f.addView(sms);
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(k.id == null ? "Uusi henkilö" : "Muokkaa")
+                .setView(f)
+                .setPositiveButton("Tallenna", (d, w) -> {
+                    String n = name.getText().toString().trim();
+                    String p = number.getText().toString().trim();
+                    if (n.isEmpty() || Contacts.key(p).length() < 5) {
+                        info("Nimi ja puhelinnumero tarvitaan.");
+                        return;
+                    }
+                    k.name = n;
+                    k.number = p;
+                    k.call = call.isChecked();
+                    k.sms = sms.isChecked();
+                    Contacts.put(this, k);
+                    Policy.applyAsync(this, null); // calls and SMS on or off as the list needs
+                    show();
+                })
+                .setNegativeButton("Peruuta", null);
+        if (k.id != null) {
+            b.setNeutralButton("Poista", (d, w) -> {
+                Contacts.remove(this, k.id);
+                Policy.applyAsync(this, null);
+                show();
+            });
+        }
+        b.show();
+    }
+
+    // --- views ---
+
+    private View back(String label, final boolean leave) {
+        Button b = button(label, Color.TRANSPARENT, () -> {
+            if (leave) finish();
+            else {
+                open = null;
+                show();
+            }
+        });
+        b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        return b;
+    }
+
+    private View bubble(Contacts.Message m) {
+        TextView t = text(m.text + "\n" + DateFormat.format("d.M. HH:mm", new Date(m.time)), 20);
+        t.setGravity(m.out ? Gravity.END : Gravity.START);
+        t.setPadding(dp(16), dp(10), dp(16), dp(10));
+        t.setBackground(rounded(m.out ? Color.parseColor("#1F6E4A") : CARD));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.gravity = m.out ? Gravity.END : Gravity.START;
+        lp.setMargins(m.out ? dp(60) : 0, dp(8), m.out ? 0 : dp(60), 0);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    private LinearLayout row(int color) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(16), dp(16), dp(16), dp(16));
+        r.setBackground(rounded(color));
+        LinearLayout.LayoutParams lp = wide(dp(110));
+        lp.setMargins(0, dp(12), 0, 0);
+        r.setLayoutParams(lp);
+        return r;
+    }
+
+    private TextView badge(String name, int color) {
+        TextView t = text(name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(), 34);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(color);
+        t.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(76), dp(76));
+        lp.setMargins(0, 0, dp(18), 0);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    private EditText field(String hint, String value, int type) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setInputType(type);
+        if (value != null) e.setText(value);
+        return e;
+    }
+
+    private TextView text(String s, int sp) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextColor(INK);
+        t.setTextSize(sp);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(6), 0, dp(6));
+        return t;
+    }
+
+    private Button button(String label, int color, final Runnable r) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(22);
+        b.setAllCaps(false);
+        b.setTextColor(INK);
+        b.setBackground(rounded(color));
+        LinearLayout.LayoutParams lp = wide(dp(72));
+        lp.setMargins(0, dp(12), 0, 0);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(v -> r.run());
+        return b;
+    }
+
+    private LinearLayout.LayoutParams wide(int h) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h);
+        lp.setMargins(0, dp(12), 0, 0);
+        return lp;
+    }
+
+    private GradientDrawable rounded(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(24));
+        return g;
+    }
+
+    private void info(String msg) {
+        new AlertDialog.Builder(this).setMessage(msg).setPositiveButton("OK", null).show();
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+}
