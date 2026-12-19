@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- a ringing family call: the call screen up, the kiosk has no notifications -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <!-- the allowed apps' tiles: their names and icons -->
     <queries>
@@ -100,6 +102,16 @@
                 <action android:name="android.telecom.CallRedirectionService" />
             </intent-filter>
         </service>
+
+        <!-- a family call rings: show the call screen to answer it -->
+        <receiver android:name=".Ring" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- a sent text that failed is marked in the family screen -->
+        <receiver android:name=".SmsSent" android:exported="false" />
 
         <!-- text messages from the family's numbers, for the family screen -->
         <receiver
