@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a house with a heart -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#16324F" android:pathData="M16,2h32a14,14 0,0 1,14 14v32a14,14 0,0 1,-14 14h-32a14,14 0,0 1,-14 -14v-32a14,14 0,0 1,14 -14z" />
+    <path android:fillColor="#FFF8EF" android:pathData="M32,12L52,30H46V52H18V30H12Z" />
+    <path android:fillColor="#E4572E" android:pathData="M32,47C24,41 22,37.5 22,34.5C22,31.5 24.5,29.5 27,29.5C29,29.5 30.8,30.7 32,32.5C33.2,30.7 35,29.5 37,29.5C39.5,29.5 42,31.5 42,34.5C42,37.5 40,41 32,47Z" />
+</vector>

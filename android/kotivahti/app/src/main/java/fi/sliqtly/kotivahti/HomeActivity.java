@@ -1,0 +1,351 @@
+package fi.sliqtly.kotivahti;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.InputType;
+import android.text.format.DateFormat;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.Date;
+
+/**
+ * The device's home. In the kiosk: big tiles for the allowed apps, nothing
+ * else. Holding the top right corner for five seconds asks for the parent's
+ * PIN, which opens the parent's time (Settings, the PIN, giving the device
+ * back). Without a PIN it first asks for one.
+ */
+public class HomeActivity extends Activity {
+    private static final int CORNER_HOLD_MS = 5000;
+    private static final int INK = Color.parseColor("#FFF8EF");
+    private static final int TILE = Color.parseColor("#24507A");
+    private static final int ACCENT = Color.parseColor("#E4572E");
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private FrameLayout root;
+    private boolean asking;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        root = new FrameLayout(this);
+        setContentView(root);
+        Policy.applyAsync(this, null);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        show();
+    }
+
+    @Override
+    public void onBackPressed() {
+        // home has no back
+    }
+
+    private void show() {
+        boolean parent = Parent.active(this);
+        lock(!parent && Pin.isSet(this));
+        root.removeAllViews();
+        root.addView(parent ? parentView() : kioskView());
+        root.addView(corner(), new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.TOP | Gravity.END));
+        if (!Pin.isSet(this) && !asking) askNewPin(false);
+    }
+
+    /** the kiosk holds only while Kotivahti owns the device */
+    private void lock(boolean on) {
+        if (!Policy.owner(this)) return;
+        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        boolean locked = am.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE;
+        try {
+            if (on && !locked) startLockTask();
+            if (!on && locked) stopLockTask();
+        } catch (Exception e) {
+            // not this task's lock: the next resume tries again
+        }
+    }
+
+    // --- views ---
+
+    private View kioskView() {
+        LinearLayout col = column();
+        col.setGravity(Gravity.CENTER);
+        if (!Policy.owner(this)) {
+            col.addView(text("Kotivahti ei vielä hallitse laitetta: aja setup-device.sh Macilta.", 16));
+        }
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        row.setOrientation(getResources().getConfiguration().screenWidthDp > getResources().getConfiguration().screenHeightDp
+                ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        for (String p : Policy.allowed(this)) {
+            View t = tile(p);
+            if (t != null) row.addView(t);
+        }
+        col.addView(row);
+        return col;
+    }
+
+    private View tile(final String pkg) {
+        PackageManager pm = getPackageManager();
+        final Intent launch = pm.getLaunchIntentForPackage(pkg);
+        if (launch == null) return null;
+        String label;
+        Drawable icon;
+        try {
+            ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+            label = pm.getApplicationLabel(ai).toString();
+            icon = pm.getApplicationIcon(ai);
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(24), dp(24), dp(24), dp(24));
+        t.setBackground(rounded(TILE));
+        ImageView iv = new ImageView(this);
+        iv.setImageDrawable(icon);
+        t.addView(iv, new LinearLayout.LayoutParams(dp(128), dp(128)));
+        TextView tv = text(label, 26);
+        tv.setPadding(0, dp(12), 0, 0);
+        t.addView(tv);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(240), dp(240));
+        lp.setMargins(dp(20), dp(20), dp(20), dp(20));
+        t.setLayoutParams(lp);
+        t.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+        });
+        return t;
+    }
+
+    private View parentView() {
+        LinearLayout col = column();
+        String until = DateFormat.getTimeFormat(this).format(new Date(Parent.until(this)));
+        col.addView(text("Vanhemman tila, lukittuu klo " + until, 24));
+        col.addView(button("Asetukset", new Runnable() {
+            public void run() {
+                startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+        }));
+        col.addView(button("+" + Parent.MINUTES + " min", new Runnable() {
+            public void run() {
+                Parent.start(HomeActivity.this, Parent.MINUTES);
+                show();
+            }
+        }));
+        col.addView(button("Vaihda PIN", new Runnable() {
+            public void run() {
+                askNewPin(true);
+            }
+        }));
+        col.addView(button("Lukitse nyt", new Runnable() {
+            public void run() {
+                Parent.end(HomeActivity.this);
+                show();
+            }
+        }));
+        if (Policy.owner(this)) {
+            col.addView(button("Vapauta laite", new Runnable() {
+                public void run() {
+                    confirmRelease();
+                }
+            }));
+        }
+        for (String p : Policy.allowed(this)) {
+            View t = tile(p);
+            if (t != null) col.addView(t);
+        }
+        ScrollView s = new ScrollView(this);
+        s.addView(col);
+        return s;
+    }
+
+    /** the hidden corner: hold five seconds for the PIN */
+    private View corner() {
+        View v = new View(this);
+        final Runnable held = new Runnable() {
+            public void run() {
+                if (Parent.active(HomeActivity.this)) return;
+                askPin();
+            }
+        };
+        v.setOnTouchListener(new View.OnTouchListener() {
+            public boolean onTouch(View view, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        handler.postDelayed(held, CORNER_HOLD_MS);
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        handler.removeCallbacks(held);
+                        return true;
+                }
+                return true;
+            }
+        });
+        return v;
+    }
+
+    // --- dialogs ---
+
+    private void askPin() {
+        long wait = Pin.lockedFor(this);
+        if (wait > 0) {
+            info("Liian monta väärää yritystä. Odota " + (wait / 1000 + 1) + " s.");
+            return;
+        }
+        final EditText in = pinField();
+        new AlertDialog.Builder(this)
+                .setTitle("Vanhemman PIN")
+                .setView(in)
+                .setPositiveButton("Avaa", (d, w) -> {
+                    if (Pin.check(this, in.getText().toString())) {
+                        Parent.start(this, Parent.MINUTES);
+                        show();
+                    } else {
+                        info("Väärä PIN.");
+                    }
+                })
+                .setNegativeButton("Peruuta", null)
+                .show();
+    }
+
+    /** a new PIN, typed twice; the first one cannot be skipped */
+    private void askNewPin(final boolean cancelable) {
+        asking = true;
+        final EditText first = pinField();
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(cancelable ? "Uusi PIN (4–8 numeroa)" : "Valitse vanhemman PIN (4–8 numeroa)")
+                .setView(first)
+                .setCancelable(cancelable)
+                .setPositiveButton("Seuraava", (d, w) -> {
+                    final String pin = first.getText().toString();
+                    if (!Pin.valid(pin)) {
+                        asking = false;
+                        info("PIN on 4–8 numeroa.");
+                        return;
+                    }
+                    final EditText again = pinField();
+                    new AlertDialog.Builder(this)
+                            .setTitle("Sama PIN uudelleen")
+                            .setView(again)
+                            .setCancelable(cancelable)
+                            .setPositiveButton("Tallenna", (d2, w2) -> {
+                                asking = false;
+                                if (pin.equals(again.getText().toString())) {
+                                    Pin.set(this, pin);
+                                    info("PIN tallennettu. Vanhemman tila: pidä oikeaa yläkulmaa 5 sekuntia.");
+                                } else {
+                                    info("PIN-koodit eivät täsmää.");
+                                }
+                            })
+                            .setOnDismissListener(x -> asking = false)
+                            .show();
+                });
+        if (cancelable) b.setNegativeButton("Peruuta", (d, w) -> asking = false);
+        b.show();
+    }
+
+    private void confirmRelease() {
+        new AlertDialog.Builder(this)
+                .setTitle("Vapauta laite?")
+                .setMessage("Kioski, rajoitukset ja piilotukset poistuvat, ja Kotivahti lakkaa hallitsemasta laitetta. "
+                        + "Takaisin vain Macilta (setup-device.sh).")
+                .setPositiveButton("Vapauta", (d, w) -> {
+                    Parent.end(this);
+                    lock(false);
+                    Policy.release(this);
+                    show();
+                })
+                .setNegativeButton("Peruuta", null)
+                .show();
+    }
+
+    private void info(String msg) {
+        new AlertDialog.Builder(this).setMessage(msg)
+                .setPositiveButton("OK", null)
+                .setOnDismissListener(x -> show())
+                .show();
+    }
+
+    // --- small helpers ---
+
+    private EditText pinField() {
+        EditText e = new EditText(this);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        e.setGravity(Gravity.CENTER);
+        e.setTextSize(28);
+        return e;
+    }
+
+    private LinearLayout column() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding(dp(24), dp(48), dp(24), dp(24));
+        col.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return col;
+    }
+
+    private TextView text(String s, int sp) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextColor(INK);
+        t.setTextSize(sp);
+        t.setGravity(Gravity.CENTER);
+        return t;
+    }
+
+    private Button button(String label, final Runnable r) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(20);
+        b.setAllCaps(false);
+        b.setTextColor(INK);
+        b.setBackground(rounded(ACCENT));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(320), dp(64));
+        lp.setMargins(0, dp(14), 0, 0);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                r.run();
+            }
+        });
+        return b;
+    }
+
+    private GradientDrawable rounded(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(28));
+        return g;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+}

@@ -1,0 +1,38 @@
+# Packages removed for user 0 on a Samsung tablet (setup-device.sh uninstall remove-samsung.txt).
+# Check against the device's inventory first: names differ by model and country.
+# Back with: setup-device.sh restore
+# Never here: com.android.systemui, com.android.settings, com.android.phone,
+# com.android.providers.*, com.google.android.webview, com.google.android.gms,
+# com.samsung.android.honeyboard (keyboard), com.sec.android.app.launcher.
+
+# calls and messages
+com.samsung.android.dialer
+com.samsung.android.messaging
+com.google.android.apps.messaging
+# browsers, search, stores
+com.sec.android.app.sbrowser
+com.android.chrome
+com.google.android.googlequicksearchbox
+com.sec.android.app.samsungapps
+# video and music
+com.google.android.youtube
+com.google.android.apps.youtube.music
+com.samsung.android.tvplus
+com.netflix.mediaclient
+# Samsung extras
+com.sec.android.app.kidshome
+com.samsung.android.kidsinstaller
+com.samsung.android.bixby.agent
+com.samsung.android.app.spage
+com.samsung.android.app.tips
+com.samsung.android.game.gamehome
+com.samsung.android.voc
+com.samsung.android.app.samsungshop
+# others' preinstalls
+com.facebook.katana
+com.facebook.appmanager
+com.facebook.services
+com.facebook.system
+com.microsoft.office.outlook
+com.microsoft.skydrive
+com.linkedin.android
