@@ -170,6 +170,12 @@ public class HomeActivity extends Activity {
         pb.setStroke(dp(1), Color.parseColor("#3E5C7C"));
         panel.setBackground(pb);
         panel.setElevation(dp(8));
+        // a tap opens the whole week with times and places
+        panel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, WeekActivity.class));
+            }
+        });
         fillPanel(WardenFeed.cached(this));
 
         LinearLayout all = new LinearLayout(this);
@@ -293,7 +299,7 @@ public class HomeActivity extends Activity {
             head.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             head.setPadding(0, dp(10), 0, dp(2));
             list.addView(head);
-            org.json.JSONArray items = day == null ? null : day.optJSONArray("items");
+            org.json.JSONArray items = day == null ? null : WardenFeed.kidsOnly(day.optJSONArray("items"));
             if (items == null || items.length() == 0) {
                 list.addView(left("Ei merkintöjä", 16, "#8FA3B8"));
                 continue;
@@ -304,12 +310,20 @@ public class HomeActivity extends Activity {
                 String line = (time.isEmpty() ? "" : time + "  ") + it.optString("title", "");
                 String ward = it.optString("ward", "");
                 if (!ward.isEmpty()) line += " · " + ward;
+                String place = it.optString("place", "");
+                if (!place.isEmpty()) line += " 📍 " + place;
                 TextView tv = left((it.optBoolean("important") ? "❗ " : "• ") + line, 17, null);
                 tv.setMaxLines(1);
                 tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 list.addView(tv);
             }
         }
+        list.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, WeekActivity.class));
+            }
+        });
+        list.addView(left("Kalenteri ›", 15, "#8FC1FF"));
         ScrollView sv = new ScrollView(this);
         sv.addView(list);
         panel.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -378,13 +392,21 @@ public class HomeActivity extends Activity {
     /** the family screen: calls and messages to the family's numbers */
     private View familyTile() {
         int unread = Contacts.unread(this);
-        View t = tileView(getDrawable(R.drawable.family), unread > 0 ? "Perhe (" + unread + ")" : "Perhe");
+        View t = tileView(getDrawable(R.drawable.family), "Perhe");
         t.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this, FamilyActivity.class));
             }
         });
-        return t;
+        if (unread == 0) return t;
+        // new messages: a red dot with the count on the tile's corner
+        FrameLayout f = new FrameLayout(this);
+        f.setLayoutParams(t.getLayoutParams());
+        f.setClipChildren(false);
+        t.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        f.addView(t);
+        f.addView(Badge.make(this, unread), Badge.params(this, 44));
+        return f;
     }
 
     /** "Omat kuvat": pictures from a camera plugged in by USB */

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Base64;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -80,6 +81,39 @@ final class WardenFeed {
             // no network: the cached data stays on screen
         }
         return r;
+    }
+
+    /**
+     * a calendar page: n days from a date (yyyy-MM-dd), entries only; null
+     * without network or when the server is older and knows no pages (it then
+     * answers with the coming week, which has no "from"); off the main thread
+     */
+    static JSONObject fetchRange(Context c, String from, int days) {
+        try {
+            HttpURLConnection h = open(c, "data?from=" + from + "&days=" + days, "GET");
+            JSONObject o = null;
+            if (h.getResponseCode() == 200) {
+                o = new JSONObject(read(h.getInputStream()));
+                if (!from.equals(o.optString("from"))) o = null;
+            }
+            h.disconnect();
+            return o;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * the entries for the children's tablet: only those that concern a child
+     * (have a ward); the adults' own entries stay off the tablet
+     */
+    static JSONArray kidsOnly(JSONArray items) {
+        JSONArray out = new JSONArray();
+        for (int i = 0; items != null && i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it != null && !it.optString("ward", "").isEmpty()) out.put(it);
+        }
+        return out;
     }
 
     /** a code to enter in Warden, or null; off the main thread */

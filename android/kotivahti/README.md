@@ -22,6 +22,10 @@ Link or Samsung Kids. Kotivahti is the device's **Device Owner**:
   display of its own: parent mode → "Liitä Warden" shows a code for Warden
   (📱 → Kotinäyttö tabletille → Liitä näyttö). Refreshes every 5 minutes; the last data
   stays on screen offline. Tiles are sized so all fit on one screen.
+- **Kalenteri** (tap the panel, `WeekActivity`): a month grid paged ‹ › up to 11
+  months back and ahead, a dot per entry; below it the chosen day and the month's
+  later days with times, places and who. Months come from `data?from=&days=42`
+  (needs the Go server deployed; until then only the coming week shows).
 - **Lasten uutiset** and **Helsingin Sanomat** tiles (`NewsActivity.KIDS` / `START`): a locked web view that opens only hs.fi and Sanoma's
   sign-in pages (`NewsActivity.HOSTS`); the parent signs in once with the family's
   own HS account. A blocked host is logged as `kotivahti-news blocked <host>`.

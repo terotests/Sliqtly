@@ -384,6 +384,19 @@ func serveWardenDisplay(env *Env, w http.ResponseWriter, r *http.Request, p stri
 	}
 	sp := &wardenSpace{id: docStr(dev, "space"), doc: sd}
 	switch {
+	case sub == "data" && r.Method == http.MethodGet && r.URL.Query().Get("from") != "":
+		// a calendar page: only the days asked, no weather or departures
+		from, n, ok := wardenDisplayRange(env.warden.now().In(sp.loc()), r.URL.Query().Get("from"), r.URL.Query().Get("days"))
+		if !ok {
+			editorJSON(w, 400, map[string]string{"error": "from must be a date (YYYY-MM-DD) within a year, days 1-42"})
+			return
+		}
+		days, err := env.warden.displayDays(ctx, sp, from, n)
+		if err != nil {
+			editorJSON(w, 503, map[string]string{"error": "The space could not be reached"})
+			return
+		}
+		editorJSON(w, 200, map[string]any{"from": from.Format("2006-01-02"), "days": days})
 	case sub == "data" && r.Method == http.MethodGet:
 		out, err := env.warden.displayData(ctx, sp, wardenLatLon(r))
 		if err != nil {
@@ -473,19 +486,10 @@ func (sp *wardenSpace) loc() *time.Location {
 func (s *wardenService) displayData(ctx context.Context, sp *wardenSpace, at []float64) (map[string]any, error) {
 	loc := sp.loc()
 	now := s.now().In(loc)
-	docs, _, err := s.events(ctx, sp)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	days, err := s.displayDays(ctx, sp, today, wardenDisplayDays)
 	if err != nil {
 		return nil, err
-	}
-	wards := map[string]map[string]any{}
-	for _, w := range docMaps(sp.doc, "wards") {
-		wards[docStr(w, "id")] = w
-	}
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	days := []any{}
-	for i := 0; i < wardenDisplayDays; i++ {
-		day := today.AddDate(0, 0, i)
-		days = append(days, map[string]any{"day": day.Format("2006-01-02"), "items": wardenDayItems(docs, day, wards)})
 	}
 	lang := docStr(sp.doc, "lang")
 	if lang == "" {
@@ -550,6 +554,44 @@ func (s *wardenService) displayData(ctx context.Context, sp *wardenSpace, at []f
 	}
 	out["stops"] = stops
 	return out, nil
+}
+
+// the days from..from+n-1 (dates at UTC midnight) with their entries
+func (s *wardenService) displayDays(ctx context.Context, sp *wardenSpace, from time.Time, n int) ([]any, error) {
+	docs, _, err := s.events(ctx, sp)
+	if err != nil {
+		return nil, err
+	}
+	wards := map[string]map[string]any{}
+	for _, w := range docMaps(sp.doc, "wards") {
+		wards[docStr(w, "id")] = w
+	}
+	days := []any{}
+	for i := 0; i < n; i++ {
+		day := from.AddDate(0, 0, i)
+		days = append(days, map[string]any{"day": day.Format("2006-01-02"), "items": wardenDayItems(docs, day, wards)})
+	}
+	return days, nil
+}
+
+// a calendar page the display asks for: from a year back to a year
+// ahead of now, at most six weeks (a month grid), seven days by default
+func wardenDisplayRange(now time.Time, from, days string) (time.Time, int, bool) {
+	f, err := time.Parse("2006-01-02", from)
+	if err != nil {
+		return time.Time{}, 0, false
+	}
+	n := wardenDisplayDays
+	if days != "" {
+		if n, err = strconv.Atoi(days); err != nil || n < 1 || n > 42 {
+			return time.Time{}, 0, false
+		}
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	if f.Before(today.AddDate(-1, 0, 0)) || f.After(today.AddDate(1, 0, 0)) {
+		return time.Time{}, 0, false
+	}
+	return f, n, true
 }
 
 // the entries of a day, for the display: by time, all-day ones first

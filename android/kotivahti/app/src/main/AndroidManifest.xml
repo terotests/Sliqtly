@@ -67,6 +67,12 @@
             android:lockTaskMode="if_whitelisted"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
 
+        <!-- the family's week from Warden, opened from the home panel -->
+        <activity
+            android:name=".WeekActivity"
+            android:exported="false"
+            android:lockTaskMode="if_whitelisted" />
+
         <!-- Device Owner: adb shell dpm set-device-owner fi.sliqtly.kotivahti/.Admin -->
         <receiver
             android:name=".Admin"
