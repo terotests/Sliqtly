@@ -11,6 +11,9 @@
     <!-- a ringing family call: the call screen up, the kiosk has no notifications -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <!-- "Omat kuvat" reads a camera plugged in by USB (a USB drive); given from the Mac:
+         adb shell setup-device.sh photos (appops MANAGE_EXTERNAL_STORAGE allow) -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <!-- the allowed apps' tiles: their names and icons -->
     <queries>
         <intent>
@@ -46,6 +49,13 @@
             android:exported="false"
             android:lockTaskMode="if_whitelisted"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- the child's pictures, brought from a USB camera -->
+        <activity
+            android:name=".PhotosActivity"
+            android:exported="false"
+            android:lockTaskMode="if_whitelisted"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
 
         <!-- Device Owner: adb shell dpm set-device-owner fi.sliqtly.kotivahti/.Admin -->
         <receiver

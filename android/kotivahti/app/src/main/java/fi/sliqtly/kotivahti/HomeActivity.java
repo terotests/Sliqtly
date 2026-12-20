@@ -65,10 +65,21 @@ public class HomeActivity extends Activity {
         }
     };
 
+    private final BroadcastReceiver mounted = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (Parent.active(HomeActivity.this) || !Photos.canReadDrives()) return;
+            startActivity(new Intent(HomeActivity.this, PhotosActivity.class));
+        }
+    };
+
     @Override
     protected void onResume() {
         super.onResume();
         registerReceiver(changed, new IntentFilter(FamilyActivity.CHANGED), Context.RECEIVER_NOT_EXPORTED);
+        IntentFilter usb = new IntentFilter(Intent.ACTION_MEDIA_MOUNTED);
+        usb.addDataScheme("file");
+        registerReceiver(mounted, usb);
         show();
     }
 
@@ -76,6 +87,7 @@ public class HomeActivity extends Activity {
     protected void onPause() {
         super.onPause();
         unregisterReceiver(changed);
+        unregisterReceiver(mounted);
     }
 
     @Override
@@ -115,6 +127,7 @@ public class HomeActivity extends Activity {
         }
         List<View> tiles = new ArrayList<>();
         if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
+        tiles.add(photosTile());
         for (String p : Policy.allowed(this)) {
             View t = tile(p);
             if (t != null) tiles.add(t);
@@ -143,6 +156,17 @@ public class HomeActivity extends Activity {
         t.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this, FamilyActivity.class));
+            }
+        });
+        return t;
+    }
+
+    /** "Omat kuvat": pictures from a camera plugged in by USB */
+    private View photosTile() {
+        View t = tileView(getDrawable(R.drawable.photos), "Omat kuvat");
+        t.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, PhotosActivity.class));
             }
         });
         return t;
@@ -194,7 +218,22 @@ public class HomeActivity extends Activity {
         col.addView(text("Vanhemman tila, lukittuu klo " + until, 24));
         col.addView(button("Asetukset", new Runnable() {
             public void run() {
-                startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                final Context app = getApplicationContext();
+                new Thread(new Runnable() {
+                    public void run() {
+                        Policy.apply(app); // Settings into the kiosk list first
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                lock(false);
+                                try {
+                                    startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                                } catch (Exception e) {
+                                    android.widget.Toast.makeText(HomeActivity.this, "Asetukset ei auennut: " + e, android.widget.Toast.LENGTH_LONG).show();
+                                }
+                            }
+                        });
+                    }
+                }, "kotivahti-settings").start();
             }
         }));
         col.addView(button("Perheen numerot", new Runnable() {
