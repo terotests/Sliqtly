@@ -132,7 +132,9 @@ public class HomeActivity extends Activity {
         List<View> tiles = new ArrayList<>();
         int count = (Contacts.all(this).isEmpty() ? 0 : 1) + 3 + Policy.allowed(this).size();
         // the Warden panel takes the top (standing) or the left (lying); the tiles share the rest
-        int panelH = wide ? h - 40 : Math.min(360, h * 36 / 100);
+        // until Warden is linked the panel holds only the clock
+        panelBig = WardenFeed.paired(this);
+        int panelH = wide ? h - 40 : panelBig ? Math.min(360, h * 36 / 100) : 190;
         int tilesW = wide ? w * 56 / 100 - 24 : w - 32;
         int tilesH = wide ? h - 40 : h - panelH - 56;
         int per = layoutTiles(count, tilesW, tilesH); // tileDp before the tiles are made
@@ -188,6 +190,8 @@ public class HomeActivity extends Activity {
     // --- the Warden panel: clock, weather, today and tomorrow ---
 
     private LinearLayout panel;
+    /** whether the panel was laid out for Warden's data (else just the clock) */
+    private boolean panelBig;
     private static final long FEED_EVERY_MS = 5 * 60 * 1000;
     private static final String[] WEEKDAYS = {"sunnuntai", "maanantai", "tiistai", "keskiviikko", "torstai", "perjantai", "lauantai"};
 
@@ -200,7 +204,8 @@ public class HomeActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         public void run() {
                             if (panel == null) return;
-                            if (r.data != null) fillPanel(r.data);
+                            if (r.data != null && !panelBig) show(); // linked meanwhile: room for the entries
+                            else if (r.data != null) fillPanel(r.data);
                             else if (r.unpaired) fillPanel(null);
                         }
                     });
