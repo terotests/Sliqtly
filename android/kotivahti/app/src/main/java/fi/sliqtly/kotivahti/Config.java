@@ -28,6 +28,8 @@ public class Config extends BroadcastReceiver {
             }
             Pin.set(c, pin);
         }
+        // Yle's Teksti-TV keys: setup-device.sh yle APP_ID APP_KEY
+        if (i.hasExtra("yle-id") && i.hasExtra("yle-key")) Teletext.setKeys(c, i.getStringExtra("yle-id"), i.getStringExtra("yle-key"));
         if (i.hasExtra("allow")) e.putString("allow", i.getStringExtra("allow"));
         if (i.hasExtra("hide")) e.putString("hide", i.getStringExtra("hide"));
         if (i.hasExtra("unhide")) e.putString("unhide", i.getStringExtra("unhide"));

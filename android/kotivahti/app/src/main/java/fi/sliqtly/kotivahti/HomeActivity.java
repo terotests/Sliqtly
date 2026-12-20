@@ -104,6 +104,7 @@ public class HomeActivity extends Activity {
         lock(!parent && Pin.isSet(this));
         root.removeAllViews();
         panel = null;
+        ttImg = null;
         root.addView(parent ? parentView() : kioskView());
         root.addView(corner(), new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.TOP | Gravity.END));
         if (!Pin.isSet(this) && !asking) askNewPin(false);
@@ -134,7 +135,8 @@ public class HomeActivity extends Activity {
         // the Warden panel takes the top (standing) or the left (lying); the tiles share the rest
         // until Warden is linked the panel holds only the clock
         panelBig = WardenFeed.paired(this);
-        int panelH = wide ? h - 40 : panelBig ? Math.min(360, h * 36 / 100) : 190;
+        boolean tt = Teletext.ready(this);
+        int panelH = wide ? h - 40 : panelBig || tt ? Math.min(tt ? 400 : 360, h * (tt ? 40 : 36) / 100) : 190;
         int tilesW = wide ? w * 56 / 100 - 24 : w - 32;
         int tilesH = wide ? h - 40 : h - panelH - 56;
         int per = layoutTiles(count, tilesW, tilesH); // tileDp before the tiles are made
@@ -186,11 +188,106 @@ public class HomeActivity extends Activity {
                 ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 44)
                 : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(panelH));
         plp.setMargins(dp(8), dp(8), dp(8), dp(12));
-        all.addView(panel, plp);
+        if (tt) {
+            // Teksti-TV beside the events: right of them standing, under them lying
+            LinearLayout pair = new LinearLayout(this);
+            pair.setOrientation(wide ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            pair.addView(panel, wide
+                    ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1)
+                    : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 52));
+            View t = teletextPanel(wide);
+            LinearLayout.LayoutParams tlp = wide
+                    ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 48);
+            if (wide) tlp.setMargins(0, dp(12), 0, 0);
+            else tlp.setMargins(dp(12), 0, 0, 0);
+            pair.addView(t, tlp);
+            all.addView(pair, plp);
+        } else {
+            all.addView(panel, plp);
+        }
         all.addView(grid, wide
                 ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 56)
                 : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         return all;
+    }
+
+    // --- Teksti-TV beside the Warden panel ---
+
+    private ImageView ttImg;
+    private int ttPage = 100;
+    private LinearLayout ttChips;
+
+    private View teletextPanel(boolean wide) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(10), dp(10), dp(10), dp(10));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.BLACK);
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(dp(1), Color.parseColor("#3E5C7C"));
+        box.setBackground(bg);
+        box.setElevation(dp(8));
+        ttChips = new LinearLayout(this);
+        ttChips.setGravity(Gravity.CENTER);
+        box.addView(ttChips, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
+        ttImg = new ImageView(this);
+        ttImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        ttImg.setAdjustViewBounds(true);
+        ttImg.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, ttPage));
+            }
+        });
+        box.addView(ttImg, wide
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        ttShow(false);
+        return box;
+    }
+
+    /** the chosen page: the kept picture at once, a fresh one when asked */
+    private void ttShow(boolean fetch) {
+        if (ttImg == null) return;
+        ttChips.removeAllViews();
+        for (final int p : Teletext.PAGES) {
+            Button b = new Button(this);
+            b.setText(String.valueOf(p));
+            b.setAllCaps(false);
+            b.setTextSize(14);
+            b.setMinHeight(0);
+            b.setMinimumHeight(0);
+            b.setPadding(dp(8), 0, dp(8), 0);
+            b.setTextColor(p == ttPage ? Color.BLACK : Color.WHITE);
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(Color.parseColor(p == ttPage ? "#FFD27A" : "#24507A"));
+            g.setCornerRadius(dp(16));
+            b.setBackground(g);
+            b.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    ttPage = p;
+                    ttShow(true);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(32), 1);
+            lp.setMargins(dp(3), 0, dp(3), 0);
+            ttChips.addView(b, lp);
+        }
+        android.graphics.Bitmap k = Teletext.kept(this, ttPage, 1);
+        if (k != null) ttImg.setImageBitmap(k);
+        if (!fetch && k != null) return;
+        final int page = ttPage;
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final android.graphics.Bitmap bm = Teletext.picture(app, page, 1);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (ttImg != null && bm != null && page == ttPage) ttImg.setImageBitmap(bm);
+                    }
+                });
+            }
+        }, "kotivahti-teletext").start();
     }
 
     // --- the Warden panel: clock, weather, today and tomorrow ---
@@ -207,6 +304,11 @@ public class HomeActivity extends Activity {
             new Thread(new Runnable() {
                 public void run() {
                     final WardenFeed.Result r = WardenFeed.fetch(app);
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            ttShow(true);
+                        }
+                    });
                     runOnUiThread(new Runnable() {
                         public void run() {
                             if (panel == null) return;
@@ -327,6 +429,36 @@ public class HomeActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(list);
         panel.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+    }
+
+    /** Yle's free API keys (developer.yle.fi) for Teksti-TV; empty takes it off */
+    private void teletextKeys() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        final android.widget.EditText id = new android.widget.EditText(this);
+        id.setHint("app_id");
+        id.setText(Teletext.appId(this));
+        id.setSingleLine(true);
+        final android.widget.EditText key = new android.widget.EditText(this);
+        key.setHint("app_key");
+        key.setSingleLine(true);
+        TextView how = text("Ilmaiset avaimet saa Ylen kehittäjäsivulta developer.yle.fi. Tyhjä poistaa Teksti-TV:n aloitussivulta.", 15);
+        how.setTextColor(Color.DKGRAY);
+        box.addView(how);
+        box.addView(id);
+        box.addView(key);
+        new AlertDialog.Builder(this).setTitle("Teksti-TV").setView(box)
+                .setPositiveButton("Tallenna", new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        String k = key.getText().toString();
+                        String i = id.getText().toString();
+                        if (i.trim().isEmpty()) Teletext.setKeys(HomeActivity.this, "", "");
+                        else if (!k.trim().isEmpty()) Teletext.setKeys(HomeActivity.this, i, k);
+                        show();
+                    }
+                })
+                .setNegativeButton("Peru", null).show();
     }
 
     /** a code for Warden (📱 → Kotinäyttö tabletille → Liitä näyttö); closes itself once paired */
@@ -536,6 +668,11 @@ public class HomeActivity extends Activity {
         col.addView(button(WardenFeed.paired(this) ? "Warden liitetty ✓ (liitä uudelleen)" : "Liitä Warden", new Runnable() {
             public void run() {
                 pairWarden();
+            }
+        }));
+        col.addView(button(Teletext.ready(this) ? "Teksti-TV ✓ (vaihda avain)" : "Teksti-TV-avain", new Runnable() {
+            public void run() {
+                teletextKeys();
             }
         }));
         col.addView(button("Perheen numerot", new Runnable() {

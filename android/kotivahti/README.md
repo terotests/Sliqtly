@@ -22,6 +22,10 @@ Link or Samsung Kids. Kotivahti is the device's **Device Owner**:
   display of its own: parent mode → "Liitä Warden" shows a code for Warden
   (📱 → Kotinäyttö tabletille → Liitä näyttö). Refreshes every 5 minutes; the last data
   stays on screen offline. Tiles are sized so all fit on one screen.
+- **Teksti-TV** (`Teletext`, `TeletextActivity`): Yle's teletext pictures beside the
+  events (100 etusivu, 102, 130, 201); a tap opens it on the whole screen with any page
+  and its subpages. Needs the family's own free Yle API keys (developer.yle.fi), set in
+  parent mode ("Teksti-TV-avain") or with `setup-device.sh yle ID KEY`; kept only on the device.
 - **Kalenteri** (tap the panel, `WeekActivity`): a month grid paged ‹ › up to 11
   months back and ahead, a dot per entry; below it the chosen day and the month's
   later days with times, places and who. Months come from `data?from=&days=42`

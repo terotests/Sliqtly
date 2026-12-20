@@ -73,6 +73,12 @@
             android:exported="false"
             android:lockTaskMode="if_whitelisted" />
 
+        <!-- Yle Teksti-TV on the whole screen, opened from the home panel -->
+        <activity
+            android:name=".TeletextActivity"
+            android:exported="false"
+            android:lockTaskMode="if_whitelisted" />
+
         <!-- Device Owner: adb shell dpm set-device-owner fi.sliqtly.kotivahti/.Admin -->
         <receiver
             android:name=".Admin"

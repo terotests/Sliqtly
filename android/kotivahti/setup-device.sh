@@ -9,6 +9,7 @@
 #   setup-device.sh photos             let "Omat kuvat" read a USB camera
 #   setup-device.sh pin 4821           set the parent's PIN
 #   setup-device.sh config --es hide a,b --es unhide c ...   any CONFIG extras (see Config.java)
+#   setup-device.sh yle ID KEY         Yle Teksti-TV beside the events (free keys: developer.yle.fi)
 #   setup-device.sh screensaver        Warden's calendar as the screensaver while charging
 #   setup-device.sh uninstall <file>   remove the listed packages for user 0 (pm uninstall -k --user 0)
 #   setup-device.sh restore            bring back everything 'uninstall' removed
@@ -92,6 +93,11 @@ pin)
     ;;
 config)
     cfg "$@"
+    ;;
+yle)
+    cfg --es yle-id "$1" --es yle-key "$2" >/dev/null
+    adb shell am start -n $PKG/.HomeActivity >/dev/null
+    echo "Teksti-TV keys set."
     ;;
 screensaver)
     adb shell settings put secure screensaver_enabled 1
