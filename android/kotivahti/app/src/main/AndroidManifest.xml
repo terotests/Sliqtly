@@ -60,6 +60,13 @@
             android:lockTaskMode="if_whitelisted"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
 
+        <!-- Helsingin Sanomat: a web view that opens only hs.fi and its sign-in -->
+        <activity
+            android:name=".NewsActivity"
+            android:exported="false"
+            android:lockTaskMode="if_whitelisted"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+
         <!-- Device Owner: adb shell dpm set-device-owner fi.sliqtly.kotivahti/.Admin -->
         <receiver
             android:name=".Admin"

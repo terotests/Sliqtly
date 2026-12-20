@@ -128,6 +128,7 @@ public class HomeActivity extends Activity {
         List<View> tiles = new ArrayList<>();
         if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
         tiles.add(photosTile());
+        tiles.add(newsTile());
         for (String p : Policy.allowed(this)) {
             View t = tile(p);
             if (t != null) tiles.add(t);
@@ -167,6 +168,17 @@ public class HomeActivity extends Activity {
         t.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this, PhotosActivity.class));
+            }
+        });
+        return t;
+    }
+
+    /** Helsingin Sanomat in a locked web view (hs.fi and its sign-in only) */
+    private View newsTile() {
+        View t = tileView(getDrawable(R.drawable.news), "Helsingin Sanomat");
+        t.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, NewsActivity.class));
             }
         });
         return t;

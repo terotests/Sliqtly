@@ -16,7 +16,7 @@ android {
         minSdk 29
         targetSdk 34
         versionCode 9
-        versionName "1.2.3"
+        versionName "1.3.0"
     }
 
     // One public key for every build: a Device Owner app is updated with

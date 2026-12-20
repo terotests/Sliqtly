@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a folded newspaper: the Helsingin Sanomat tile (our own drawing, not HS's logo) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp" android:height="128dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#1F4E79" android:pathData="M16,2h32a14,14 0,0 1,14 14v32a14,14 0,0 1,-14 14h-32a14,14 0,0 1,-14 -14v-32a14,14 0,0 1,14 -14z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M12,14h36v36h-36z" />
+    <path android:fillColor="#DDE6EF" android:pathData="M48,22h6v24a4,4 0,0 1,-4 4h-2z" />
+    <path android:fillColor="#1F4E79" android:pathData="M16,18h28v6h-28z" />
+    <path android:fillColor="#9AA9B8" android:pathData="M16,28h12v10h-12z" />
+    <path android:fillColor="#5D6D7E" android:pathData="M31,28h13v2h-13zM31,32h13v2h-13zM31,36h13v2h-13zM16,41h28v2h-28zM16,45h28v2h-28z" />
+</vector>
