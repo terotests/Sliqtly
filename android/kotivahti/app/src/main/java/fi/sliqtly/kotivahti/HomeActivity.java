@@ -264,6 +264,15 @@ public class HomeActivity extends Activity {
             st.setGravity(Gravity.END);
             st.setTextColor(Color.parseColor("#B8C7D9"));
             weather.addView(st);
+            if (wd != null && wd.length() > 1) {
+                // tomorrow, smaller
+                org.json.JSONObject tm = wd.optJSONObject(1);
+                TextView tt = text("huomenna " + WardenFeed.icon(tm.optInt("code", -1)) + " ↑"
+                        + Math.round(tm.optDouble("max")) + "° ↓" + Math.round(tm.optDouble("min")) + "°", 17);
+                tt.setGravity(Gravity.END);
+                tt.setPadding(0, dp(4), 0, 0);
+                weather.addView(tt);
+            }
             top.addView(weather);
         }
         panel.addView(top);
