@@ -209,8 +209,16 @@ public class FamilyActivity extends Activity {
         box.setText(draft);
         box.setHint("Kirjoita viesti");
         box.setTextSize(18);
-        box.setTextColor(INK);
-        box.setHintTextColor(Color.parseColor("#9FB3C8"));
+        // a light, clear field like a phone's message box: white, rounded, dark text
+        box.setTextColor(Color.parseColor("#111A24"));
+        box.setHintTextColor(Color.parseColor("#7D8B99"));
+        android.graphics.drawable.GradientDrawable fb = new android.graphics.drawable.GradientDrawable();
+        fb.setColor(Color.WHITE);
+        fb.setCornerRadius(dp(22));
+        fb.setStroke(dp(2), Color.parseColor("#8FC1FF"));
+        box.setBackground(fb);
+        box.setPadding(dp(18), dp(10), dp(18), dp(10));
+        box.setMinHeight(dp(48));
         box.setMaxLines(3);
         box.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         box.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
