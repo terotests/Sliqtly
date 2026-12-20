@@ -23,11 +23,13 @@ final class Parent {
         long at = Math.max(System.currentTimeMillis(), until(c)) + minutes * 60000L;
         Policy.prefs(c).edit().putLong("parentUntil", at).apply();
         alarm(c).set(AlarmManager.RTC_WAKEUP, at, relock(c));
+        Policy.applyAsync(c, null);
     }
 
     static void end(Context c) {
         Policy.prefs(c).edit().putLong("parentUntil", 0).apply();
         alarm(c).cancel(relock(c));
+        Policy.applyAsync(c, null);
     }
 
     private static AlarmManager alarm(Context c) {

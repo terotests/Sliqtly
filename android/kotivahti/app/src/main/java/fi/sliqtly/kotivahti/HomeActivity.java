@@ -218,7 +218,22 @@ public class HomeActivity extends Activity {
         col.addView(text("Vanhemman tila, lukittuu klo " + until, 24));
         col.addView(button("Asetukset", new Runnable() {
             public void run() {
-                startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                final Context app = getApplicationContext();
+                new Thread(new Runnable() {
+                    public void run() {
+                        Policy.apply(app); // Settings into the kiosk list first
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                lock(false);
+                                try {
+                                    startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                                } catch (Exception e) {
+                                    android.widget.Toast.makeText(HomeActivity.this, "Asetukset ei auennut: " + e, android.widget.Toast.LENGTH_LONG).show();
+                                }
+                            }
+                        });
+                    }
+                }, "kotivahti-settings").start();
             }
         }));
         col.addView(button("Perheen numerot", new Runnable() {
