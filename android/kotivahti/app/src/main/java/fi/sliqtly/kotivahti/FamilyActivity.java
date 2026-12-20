@@ -56,6 +56,8 @@ public class FamilyActivity extends Activity {
     private LinearLayout col;
     private String open; // the person shown, or null for the list
     private EditText box; // the message being written, kept over a redraw
+    private ScrollView scroll;
+    private LinearLayout bar;
     private String draft = "";
     private boolean edit;
 
@@ -70,13 +72,22 @@ public class FamilyActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         edit = getIntent().getBooleanExtra(EDIT, false) && Parent.active(this);
-        ScrollView s = new ScrollView(this);
+        scroll = new ScrollView(this);
         col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.setPadding(dp(20), dp(24), dp(20), dp(24));
-        s.addView(col);
-        setContentView(s);
+        col.setPadding(dp(20), dp(16), dp(20), dp(16));
+        scroll.addView(col);
+        // the writing row sits under the scroll, so it rises with the keyboard (adjustResize)
+        bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(16), dp(8), dp(16), dp(10));
+        bar.setBackgroundColor(Color.parseColor("#14263A"));
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(root);
     }
 
     @Override
@@ -106,6 +117,8 @@ public class FamilyActivity extends Activity {
         if (box != null) draft = box.getText().toString();
         box = null;
         col.removeAllViews();
+        bar.removeAllViews();
+        bar.setVisibility(View.GONE);
         if (edit) editList();
         else if (open != null && Contacts.get(this, open) != null) person(Contacts.get(this, open));
         else list();
@@ -136,25 +149,90 @@ public class FamilyActivity extends Activity {
 
     private void person(final Contacts.Contact k) {
         Contacts.markRead(this, k.id);
-        col.addView(back("← Takaisin", false));
-        col.addView(text(k.name, 34));
-        if (k.call) col.addView(button("📞  Soita", GREEN, () -> call(k)));
+        // a header row: back, the name, the call button, all small
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        Button back = small("←", Color.TRANSPARENT, () -> { hideKeyboard(); open = null; show(); });
+        head.addView(back, new LinearLayout.LayoutParams(dp(64), dp(56)));
+        TextView name = text(k.name, 28);
+        name.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        head.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (k.call) head.addView(small("📞 Soita", GREEN, () -> call(k)), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(56)));
+        col.addView(head, wide(ViewGroup.LayoutParams.WRAP_CONTENT));
         if (!k.sms) return;
-        for (final String p : PHRASES) col.addView(button(p, CARD, () -> send(k, p, false)));
+
+        // the messages, oldest first, the newest just above the phrases
+        List<Contacts.Message> msgs = Contacts.messages(this, k.id);
+        for (int i = 0; i < msgs.size(); i++) col.addView(bubble(msgs.get(i)));
+        // ready phrases, two a row
+        LinearLayout r = null;
+        for (int i = 0; i < PHRASES.length; i++) {
+            if (i % 2 == 0) {
+                r = new LinearLayout(this);
+                col.addView(r, wide(ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            final String p = PHRASES[i];
+            Button b = small(p, CARD, () -> send(k, p, false));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(56), 1);
+            lp.setMargins(i % 2 == 0 ? 0 : dp(6), 0, i % 2 == 0 ? dp(6) : 0, 0);
+            r.addView(b, lp);
+        }
+
         box = new EditText(this);
         box.setText(draft);
         box.setHint("Kirjoita viesti");
-        box.setTextSize(22);
+        box.setTextSize(20);
         box.setTextColor(INK);
         box.setHintTextColor(Color.parseColor("#9FB3C8"));
+        box.setMaxLines(3);
         box.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        col.addView(box, wide(ViewGroup.LayoutParams.WRAP_CONTENT));
-        col.addView(button("Lähetä", ACCENT, () -> {
+        box.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
+        final Runnable go = () -> {
             String t = box.getText().toString().trim();
-            if (!t.isEmpty()) send(k, t, true);
-        }));
-        List<Contacts.Message> msgs = Contacts.messages(this, k.id);
-        for (int i = msgs.size() - 1; i >= 0; i--) col.addView(bubble(msgs.get(i)));
+            if (!t.isEmpty()) {
+                hideKeyboard();
+                send(k, t, true);
+            }
+        };
+        box.setOnEditorActionListener((v, action, e) -> {
+            if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) {
+                go.run();
+                return true;
+            }
+            return false;
+        });
+        bar.addView(box, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button sendB = small("Lähetä", ACCENT, go);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52));
+        slp.setMargins(dp(8), 0, 0, 0);
+        bar.addView(sendB, slp);
+        // a way to put the keyboard away, as a child may not know the system's own
+        Button kb = small("⌨✕", Color.TRANSPARENT, this::hideKeyboard);
+        bar.addView(kb, new LinearLayout.LayoutParams(dp(60), dp(52)));
+        bar.setVisibility(View.VISIBLE);
+        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private void hideKeyboard() {
+        View f = getCurrentFocus();
+        android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (im != null) im.hideSoftInputFromWindow((f != null ? f : col).getWindowToken(), 0);
+        if (f != null) f.clearFocus();
+    }
+
+    /** a smaller button for the message screen */
+    private Button small(String label, int color, final Runnable r) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(17);
+        b.setAllCaps(false);
+        b.setTextColor(INK);
+        b.setPadding(dp(14), 0, dp(14), 0);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setBackground(rounded(color));
+        b.setOnClickListener(v -> r.run());
+        return b;
     }
 
     private void call(Contacts.Contact k) {
