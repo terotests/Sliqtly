@@ -125,6 +125,8 @@ public class HomeActivity extends Activity {
         if (!Policy.owner(this)) {
             col.addView(text("Kotivahti ei vielä hallitse laitetta: aja setup-device.sh Macilta.", 16));
         }
+        int count = (Contacts.all(this).isEmpty() ? 0 : 1) + 3 + Policy.allowed(this).size();
+        layoutTiles(count); // tileDp before the tiles are made
         List<View> tiles = new ArrayList<>();
         if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
         tiles.add(photosTile());
@@ -134,8 +136,7 @@ public class HomeActivity extends Activity {
             View t = tile(p);
             if (t != null) tiles.add(t);
         }
-        // 3 tiles a row lying down, 2 standing
-        int per = getResources().getConfiguration().screenWidthDp > getResources().getConfiguration().screenHeightDp ? 3 : 2;
+        int per = layoutTiles(tiles.size());
         LinearLayout row = null;
         for (int i = 0; i < tiles.size(); i++) {
             if (i % per == 0) {
@@ -149,6 +150,20 @@ public class HomeActivity extends Activity {
         s.setFillViewport(true);
         s.addView(col);
         return s;
+    }
+
+    /** picks columns and tileDp so every tile fits without scrolling; returns the columns */
+    private int layoutTiles(int n) {
+        android.content.res.Configuration c = getResources().getConfiguration();
+        int w = c.screenWidthDp, h = c.screenHeightDp - 24;
+        int best = 3, bestSide = 0;
+        for (int cols = 2; cols <= 5; cols++) {
+            int rows = Math.max(1, (n + cols - 1) / cols);
+            int side = Math.min(w / cols - 20, h / rows - 24);
+            if (side > bestSide) { bestSide = side; best = cols; }
+        }
+        tileDp = Math.max(110, Math.min(200, bestSide));
+        return best;
     }
 
     /** the family screen: calls and messages to the family's numbers */
@@ -207,22 +222,60 @@ public class HomeActivity extends Activity {
         return t;
     }
 
+    /** a tile's side in dp: all tiles fit on one screen (set in kioskView) */
+    private int tileDp = 200;
+
+    /** a raised, glossy button: gradient face, a shine on the upper half, a shadow under it, pressed = pushed in */
     private View tileView(Drawable icon, String label) {
         LinearLayout t = new LinearLayout(this);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(24), dp(24), dp(24), dp(24));
-        t.setBackground(rounded(TILE));
+        int pad = tileDp / 10;
+        t.setPadding(dp(pad), dp(pad), dp(pad), dp(pad));
+        t.setBackground(buttonFace());
+        t.setElevation(dp(10));
+        t.setClickable(true);
+        t.setOnTouchListener(new View.OnTouchListener() {
+            public boolean onTouch(View v, MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    v.animate().scaleX(0.94f).scaleY(0.94f).translationZ(-dp(6)).setDuration(80).start();
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    v.animate().scaleX(1f).scaleY(1f).translationZ(0).setDuration(120).start();
+                }
+                return false; // the click still happens
+            }
+        });
         ImageView iv = new ImageView(this);
         iv.setImageDrawable(icon);
-        t.addView(iv, new LinearLayout.LayoutParams(dp(112), dp(112)));
-        TextView tv = text(label, 26);
-        tv.setPadding(0, dp(12), 0, 0);
+        iv.setElevation(dp(4)); // the icon floats a little over the face
+        int side = tileDp * 52 / 100;
+        t.addView(iv, new LinearLayout.LayoutParams(dp(side), dp(side)));
+        TextView tv = text(label, tileDp >= 180 ? 20 : 17);
+        tv.setMaxLines(2);
+        tv.setShadowLayer(dp(3), 0, dp(1), Color.parseColor("#80000000"));
+        tv.setPadding(0, dp(8), 0, 0);
         t.addView(tv);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(220), dp(220));
-        lp.setMargins(dp(14), dp(14), dp(14), dp(14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(tileDp), dp(tileDp));
+        lp.setMargins(dp(10), dp(10), dp(10), dp(14));
         t.setLayoutParams(lp);
         return t;
+    }
+
+    private Drawable buttonFace() {
+        float r = dp(28);
+        GradientDrawable face = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor("#3A79B4"), TILE, Color.parseColor("#173A5C")});
+        face.setCornerRadius(r);
+        face.setStroke(dp(2), Color.parseColor("#5C9AD6"));
+        GradientDrawable shine = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor("#66FFFFFF"), Color.parseColor("#00FFFFFF")});
+        shine.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new Drawable[]{face, shine});
+        int in = dp(4);
+        l.setLayerInset(1, in, in, in, 0);
+        l.setLayerGravity(1, Gravity.TOP | Gravity.FILL_HORIZONTAL);
+        l.setLayerHeight(1, dp(tileDp) * 45 / 100);
+        return l;
     }
 
     private View parentView() {
