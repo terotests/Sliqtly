@@ -29,7 +29,12 @@ final class Policy {
     static final String TAG = "Kotivahti";
 
     /** the kiosk's tiles, in order */
-    static final String[] ALLOWED = {"fi.rangergames", "fi.rangergames.solarpilot", "fi.rangergames.deepdiver", "fi.sliqtly.warden", "fi.sliqtly.kuvaalbumi"};
+    static final String[] ALLOWED = {"fi.rangergames", "fi.rangergames.solarpilot", "fi.rangergames.deepdiver", "fi.sliqtly.warden", "fi.sliqtly.kuvaalbumi",
+            // Yle's children's apps and Ekapeli: a tile once installed (from Play in parent mode)
+            "com.yle.lastenareena", "air.fi.yle.pikkukakkonen", "fi.yle.p2eskari", "fi.ekapeli.EkapeliAlku"};
+
+    /** shown only in the parent's time */
+    static final String[] PARENT_APPS = {"com.android.vending"};
 
     /** hidden on every device; more per device with the CONFIG broadcast (hide=...) */
     static final String[] HIDDEN = {
@@ -168,6 +173,9 @@ final class Policy {
         if (Parent.active(c)) {
             kiosk.add("com.android.settings");
             kiosk.add("com.android.bluetooth");
+            kiosk.addAll(Arrays.asList(PARENT_APPS));
+            kiosk.add("com.google.android.gms"); // Google sign-in for Play
+            kiosk.add("com.google.android.gsf");
         }
         d.setLockTaskPackages(a, kiosk.toArray(new String[0]));
         // home and the power menu work; notifications and recent apps do not
@@ -184,6 +192,9 @@ final class Policy {
         for (String p : list(prefs(c).getString("unhide", null))) hide(d, a, p, false);
         for (String p : allowed(c)) hide(d, a, p, false);
         if (calls && dialer != null) hide(d, a, dialer, false);
+        // the parent's time: Play opens (for installing the allowed apps), hidden again after
+        boolean parent = Parent.active(c);
+        for (String p : PARENT_APPS) hide(d, a, p, !parent);
 
         // RangerGames plays two-player games over Bluetooth (rg.net): the
         // permission dialogs may not show in the kiosk, so they are given here

@@ -516,6 +516,17 @@ public class HomeActivity extends Activity {
                 pairWarden();
             }
         }));
+        col.addView(button("Play-kauppa (sallitut sovellukset)", new Runnable() {
+            public void run() {
+                Intent i = getPackageManager().getLaunchIntentForPackage("com.android.vending");
+                if (i == null) {
+                    android.widget.Toast.makeText(HomeActivity.this, "Play-kauppa aukeaa hetken päästä, kokeile uudelleen.", android.widget.Toast.LENGTH_SHORT).show();
+                    Policy.applyAsync(HomeActivity.this, null);
+                    return;
+                }
+                startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+        }));
         col.addView(button("Perheen numerot", new Runnable() {
             public void run() {
                 startActivity(new Intent(HomeActivity.this, FamilyActivity.class).putExtra(FamilyActivity.EDIT, true));
