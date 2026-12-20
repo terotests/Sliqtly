@@ -132,7 +132,6 @@ public class FamilyActivity extends Activity {
         bar.setVisibility(View.GONE);
         top.removeAllViews();
         top.setVisibility(View.GONE);
-        scroll.setBackgroundColor(Color.TRANSPARENT);
         if (edit) editList();
         else if (open != null && Contacts.get(this, open) != null) person(Contacts.get(this, open));
         else list();
@@ -203,8 +202,7 @@ public class FamilyActivity extends Activity {
             pr.addView(b, bl);
         }
 
-        // the messages under the buttons on a light ground, the oldest first and the newest just above the writing row
-        scroll.setBackgroundColor(Color.parseColor("#E9EEF4"));
+        // the messages under the buttons, the oldest first and the newest just above the writing row
         List<Contacts.Message> msgs = Contacts.messages(this, k.id);
         for (int i = 0; i < msgs.size(); i++) col.addView(bubble(msgs.get(i)));
         box = new EditText(this);
@@ -473,9 +471,7 @@ public class FamilyActivity extends Activity {
                 + DateFormat.format("d.M. HH:mm", new Date(m.time)), 20);
         t.setGravity(m.out ? Gravity.END : Gravity.START);
         t.setPadding(dp(16), dp(10), dp(16), dp(10));
-        t.setBackground(rounded(m.out ? Color.parseColor("#1F7A50") : Color.WHITE));
-        if (!m.out) t.setTextColor(Color.parseColor("#14202C"));
-        t.setElevation(dp(2));
+        t.setBackground(rounded(m.out ? Color.parseColor("#1F6E4A") : CARD));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.gravity = m.out ? Gravity.END : Gravity.START;
         lp.setMargins(m.out ? dp(72) : 0, dp(12), m.out ? 0 : dp(72), 0);
