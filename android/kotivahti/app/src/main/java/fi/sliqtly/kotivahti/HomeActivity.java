@@ -170,6 +170,12 @@ public class HomeActivity extends Activity {
         pb.setStroke(dp(1), Color.parseColor("#3E5C7C"));
         panel.setBackground(pb);
         panel.setElevation(dp(8));
+        // a tap opens the whole week with times and places
+        panel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, WeekActivity.class));
+            }
+        });
         fillPanel(WardenFeed.cached(this));
 
         LinearLayout all = new LinearLayout(this);
@@ -304,12 +310,20 @@ public class HomeActivity extends Activity {
                 String line = (time.isEmpty() ? "" : time + "  ") + it.optString("title", "");
                 String ward = it.optString("ward", "");
                 if (!ward.isEmpty()) line += " · " + ward;
+                String place = it.optString("place", "");
+                if (!place.isEmpty()) line += " 📍 " + place;
                 TextView tv = left((it.optBoolean("important") ? "❗ " : "• ") + line, 17, null);
                 tv.setMaxLines(1);
                 tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 list.addView(tv);
             }
         }
+        list.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, WeekActivity.class));
+            }
+        });
+        list.addView(left("Koko viikko ›", 15, "#8FC1FF"));
         ScrollView sv = new ScrollView(this);
         sv.addView(list);
         panel.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
