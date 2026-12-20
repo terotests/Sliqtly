@@ -87,7 +87,7 @@ public class FamilyActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setOrientation(LinearLayout.VERTICAL);
         top.setPadding(dp(16), dp(8), dp(16), 0);
         root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -141,7 +141,7 @@ public class FamilyActivity extends Activity {
         for (int i = 0; i < all.size(); i++) {
             final Contacts.Contact k = all.get(i);
             LinearLayout card = row(COLORS[i % COLORS.length]);
-            card.addView(badge(k.name, CARD));
+            card.addView(face(k, 76));
             TextView name = text(k.name + (k.unread > 0 ? "  (" + k.unread + " uutta)" : ""), 24);
             name.setGravity(Gravity.CENTER_VERTICAL);
             card.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -161,6 +161,7 @@ public class FamilyActivity extends Activity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         Button back = small("←", Color.TRANSPARENT, () -> { hideKeyboard(); open = null; show(); });
         head.addView(back, new LinearLayout.LayoutParams(dp(52), dp(44)));
+        head.addView(face(k, 44));
         TextView name = text(k.name, 22);
         name.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         head.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -168,6 +169,23 @@ public class FamilyActivity extends Activity {
         top.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         top.setVisibility(View.VISIBLE);
         if (!k.sms) return;
+        // the ready phrases, small, three a row, on top with the other buttons
+        LinearLayout pr = null;
+        for (int i = 0; i < PHRASES.length; i++) {
+            if (i % 3 == 0) {
+                pr = new LinearLayout(this);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+                rl.setMargins(0, dp(6), 0, 0);
+                top.addView(pr, rl);
+            }
+            final String ph = PHRASES[i];
+            Button b = small(ph, CARD, () -> send(k, ph, false));
+            b.setTextSize(14);
+            b.setMaxLines(1);
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            bl.setMargins(dp(3), 0, dp(3), 0);
+            pr.addView(b, bl);
+        }
 
         // the messages under the buttons, the newest first
         List<Contacts.Message> msgs = Contacts.messages(this, k.id);
@@ -196,7 +214,6 @@ public class FamilyActivity extends Activity {
             return false;
         });
         // ready phrases and emojis in popups, so the messages keep the room
-        bar.addView(small("💬", CARD, () -> phrases(k)), new LinearLayout.LayoutParams(dp(48), dp(44)));
         LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(dp(48), dp(44));
         elp.setMargins(dp(6), 0, dp(6), 0);
         bar.addView(small("😀", CARD, this::emojis), elp);
@@ -342,8 +359,43 @@ public class FamilyActivity extends Activity {
         final CheckBox sms = new CheckBox(this);
         sms.setText("Saa lähettää viestejä");
         sms.setChecked(k.sms);
+        final String[] chosen = {k.id == null ? "" : k.avatar};
         f.addView(name);
         f.addView(number);
+        TextView pick = text("Kuva:", 16);
+        pick.setGravity(Gravity.START);
+        f.addView(pick);
+        final android.widget.GridLayout faces = new android.widget.GridLayout(this);
+        faces.setColumnCount(6);
+        final List<View> cells = new ArrayList<>();
+        for (int i = 0; i <= Avatars.KEYS.length; i++) {
+            final String key = i < Avatars.KEYS.length ? Avatars.KEYS[i] : "";
+            View cell;
+            if (key.isEmpty()) {
+                TextView t = text("Aa", 18);
+                t.setTextColor(Color.DKGRAY);
+                cell = t;
+            } else {
+                android.widget.ImageView iv = new android.widget.ImageView(this);
+                iv.setImageDrawable(Avatars.of(key));
+                iv.setContentDescription(Avatars.NAMES[i]);
+                cell = iv;
+            }
+            cell.setPadding(dp(4), dp(4), dp(4), dp(4));
+            android.widget.GridLayout.LayoutParams glp = new android.widget.GridLayout.LayoutParams();
+            glp.width = dp(52);
+            glp.height = dp(52);
+            cell.setLayoutParams(glp);
+            cell.setTag(key);
+            cell.setOnClickListener(v -> {
+                chosen[0] = key;
+                for (View o : cells) o.setBackground(key.equals(o.getTag()) ? ring() : null);
+            });
+            cell.setBackground(key.equals(chosen[0]) ? ring() : null);
+            cells.add(cell);
+            faces.addView(cell);
+        }
+        f.addView(faces);
         f.addView(call);
         f.addView(sms);
         AlertDialog.Builder b = new AlertDialog.Builder(this)
@@ -360,6 +412,8 @@ public class FamilyActivity extends Activity {
                     k.number = p;
                     k.call = call.isChecked();
                     k.sms = sms.isChecked();
+                    // no face picked for a new person: one from the name
+                    k.avatar = chosen[0].isEmpty() && k.id == null ? Avatars.guess(n) : chosen[0];
                     Contacts.put(this, k);
                     Policy.applyAsync(this, null); // calls and SMS on or off as the list needs
                     show();
@@ -411,6 +465,29 @@ public class FamilyActivity extends Activity {
         lp.setMargins(0, dp(12), 0, 0);
         r.setLayoutParams(lp);
         return r;
+    }
+
+    /** the contact's drawn face, or its first letter */
+    private View face(Contacts.Contact k, int size) {
+        View v;
+        if (k.avatar != null && !k.avatar.isEmpty()) {
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            iv.setImageDrawable(Avatars.of(k.avatar));
+            v = iv;
+        } else {
+            v = badge(k.name, CARD);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(size), dp(size));
+        lp.setMargins(0, 0, dp(14), 0);
+        v.setLayoutParams(lp);
+        return v;
+    }
+
+    private GradientDrawable ring() {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setStroke(dp(3), ACCENT);
+        return g;
     }
 
     private TextView badge(String name, int color) {

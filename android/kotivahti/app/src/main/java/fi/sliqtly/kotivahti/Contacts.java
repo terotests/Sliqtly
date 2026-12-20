@@ -26,6 +26,8 @@ final class Contacts {
         boolean call = true;
         boolean sms = true;
         int unread;
+        /** the drawn face (Avatars.KEYS), "" for the first letter */
+        String avatar = "";
     }
 
     static final class Message {
@@ -50,6 +52,7 @@ final class Contacts {
                 k.call = o.optBoolean("call", true);
                 k.sms = o.optBoolean("sms", true);
                 k.unread = o.optInt("unread", 0);
+                k.avatar = o.has("avatar") ? o.optString("avatar") : Avatars.guess(k.name);
                 out.add(k);
             }
         } catch (JSONException e) {
@@ -63,7 +66,8 @@ final class Contacts {
         try {
             for (Contact k : list) {
                 a.put(new JSONObject().put("id", k.id).put("name", k.name).put("number", k.number)
-                        .put("call", k.call).put("sms", k.sms).put("unread", k.unread));
+                        .put("call", k.call).put("sms", k.sms).put("unread", k.unread)
+                        .put("avatar", k.avatar == null ? "" : k.avatar));
             }
         } catch (JSONException e) {
             throw new IllegalStateException(e);
