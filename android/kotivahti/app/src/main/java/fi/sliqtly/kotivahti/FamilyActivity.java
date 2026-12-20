@@ -135,7 +135,7 @@ public class FamilyActivity extends Activity {
             final Contacts.Contact k = all.get(i);
             LinearLayout card = row(COLORS[i % COLORS.length]);
             card.addView(badge(k.name, CARD));
-            TextView name = text(k.name + (k.unread > 0 ? "  (" + k.unread + " uutta)" : ""), 28);
+            TextView name = text(k.name + (k.unread > 0 ? "  (" + k.unread + " uutta)" : ""), 24);
             name.setGravity(Gravity.CENTER_VERTICAL);
             card.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             card.setOnClickListener(v -> {
@@ -153,35 +153,21 @@ public class FamilyActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         Button back = small("←", Color.TRANSPARENT, () -> { hideKeyboard(); open = null; show(); });
-        head.addView(back, new LinearLayout.LayoutParams(dp(64), dp(56)));
-        TextView name = text(k.name, 28);
+        head.addView(back, new LinearLayout.LayoutParams(dp(52), dp(44)));
+        TextView name = text(k.name, 22);
         name.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         head.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (k.call) head.addView(small("📞 Soita", GREEN, () -> call(k)), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(56)));
+        if (k.call) head.addView(small("📞 Soita", GREEN, () -> call(k)), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
         col.addView(head, wide(ViewGroup.LayoutParams.WRAP_CONTENT));
         if (!k.sms) return;
 
         // the messages, oldest first, the newest just above the phrases
         List<Contacts.Message> msgs = Contacts.messages(this, k.id);
         for (int i = 0; i < msgs.size(); i++) col.addView(bubble(msgs.get(i)));
-        // ready phrases, two a row
-        LinearLayout r = null;
-        for (int i = 0; i < PHRASES.length; i++) {
-            if (i % 2 == 0) {
-                r = new LinearLayout(this);
-                col.addView(r, wide(ViewGroup.LayoutParams.WRAP_CONTENT));
-            }
-            final String p = PHRASES[i];
-            Button b = small(p, CARD, () -> send(k, p, false));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(56), 1);
-            lp.setMargins(i % 2 == 0 ? 0 : dp(6), 0, i % 2 == 0 ? dp(6) : 0, 0);
-            r.addView(b, lp);
-        }
-
         box = new EditText(this);
         box.setText(draft);
         box.setHint("Kirjoita viesti");
-        box.setTextSize(20);
+        box.setTextSize(18);
         box.setTextColor(INK);
         box.setHintTextColor(Color.parseColor("#9FB3C8"));
         box.setMaxLines(3);
@@ -201,16 +187,58 @@ public class FamilyActivity extends Activity {
             }
             return false;
         });
+        // ready phrases and emojis in popups, so the messages keep the room
+        bar.addView(small("💬", CARD, () -> phrases(k)), new LinearLayout.LayoutParams(dp(48), dp(44)));
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(dp(48), dp(44));
+        elp.setMargins(dp(6), 0, dp(6), 0);
+        bar.addView(small("😀", CARD, this::emojis), elp);
         bar.addView(box, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         Button sendB = small("Lähetä", ACCENT, go);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
         slp.setMargins(dp(8), 0, 0, 0);
         bar.addView(sendB, slp);
         // a way to put the keyboard away, as a child may not know the system's own
         Button kb = small("⌨✕", Color.TRANSPARENT, this::hideKeyboard);
-        bar.addView(kb, new LinearLayout.LayoutParams(dp(60), dp(52)));
+        bar.addView(kb, new LinearLayout.LayoutParams(dp(52), dp(44)));
         bar.setVisibility(View.VISIBLE);
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    static final String[] EMOJIS = {
+        "😀", "😂", "😊", "😍", "🥰", "😘", "😎", "🤩", "😴", "😢", "😮", "🤔",
+        "👍", "👋", "👏", "🙏", "💪", "🤗", "❤️", "💛", "💙", "💚", "⭐", "🌟",
+        "🏠", "🚗", "🚌", "🚋", "⚽", "🎮", "📚", "🎨", "🍕", "🍦", "🍪", "🍎",
+        "🐶", "🐱", "🐰", "🦊", "🐻", "🐼", "🦁", "🐸", "🌈", "☀️", "❄️", "🎄"};
+
+    /** a grid of emojis; one tap puts it into the message */
+    private void emojis() {
+        final AlertDialog[] dlg = new AlertDialog[1];
+        android.widget.GridLayout g = new android.widget.GridLayout(this);
+        g.setColumnCount(6);
+        g.setPadding(dp(8), dp(8), dp(8), dp(8));
+        for (final String e : EMOJIS) {
+            TextView t = text(e, 30);
+            t.setPadding(dp(8), dp(6), dp(8), dp(6));
+            t.setOnClickListener(v -> {
+                if (box != null) {
+                    int at = Math.max(0, box.getSelectionStart());
+                    box.getText().insert(at, e);
+                }
+                if (dlg[0] != null) dlg[0].dismiss();
+            });
+            g.addView(t);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(g);
+        dlg[0] = new AlertDialog.Builder(this).setView(sv).setNegativeButton("Sulje", null).show();
+    }
+
+    /** the ready phrases; one tap sends (after the usual question) */
+    private void phrases(final Contacts.Contact k) {
+        hideKeyboard();
+        new AlertDialog.Builder(this).setTitle("Valmiit viestit")
+                .setItems(PHRASES, (d, which) -> send(k, PHRASES[which], false))
+                .setNegativeButton("Sulje", null).show();
     }
 
     private void hideKeyboard() {
@@ -224,10 +252,10 @@ public class FamilyActivity extends Activity {
     private Button small(String label, int color, final Runnable r) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextSize(17);
+        b.setTextSize(15);
         b.setAllCaps(false);
         b.setTextColor(INK);
-        b.setPadding(dp(14), 0, dp(14), 0);
+        b.setPadding(dp(10), 0, dp(10), 0);
         b.setMinHeight(0);
         b.setMinimumHeight(0);
         b.setBackground(rounded(color));
@@ -371,7 +399,7 @@ public class FamilyActivity extends Activity {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(16), dp(16), dp(16), dp(16));
         r.setBackground(rounded(color));
-        LinearLayout.LayoutParams lp = wide(dp(110));
+        LinearLayout.LayoutParams lp = wide(dp(84));
         lp.setMargins(0, dp(12), 0, 0);
         r.setLayoutParams(lp);
         return r;
@@ -410,11 +438,11 @@ public class FamilyActivity extends Activity {
     private Button button(String label, int color, final Runnable r) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextSize(22);
+        b.setTextSize(18);
         b.setAllCaps(false);
         b.setTextColor(INK);
         b.setBackground(rounded(color));
-        LinearLayout.LayoutParams lp = wide(dp(72));
+        LinearLayout.LayoutParams lp = wide(dp(56));
         lp.setMargins(0, dp(12), 0, 0);
         b.setLayoutParams(lp);
         b.setOnClickListener(v -> r.run());
