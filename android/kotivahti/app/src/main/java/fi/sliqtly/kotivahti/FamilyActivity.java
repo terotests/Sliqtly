@@ -80,19 +80,24 @@ public class FamilyActivity extends Activity {
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.setPadding(dp(20), dp(16), dp(20), dp(16));
         scroll.addView(col);
-        // the buttons and the writing row stay on top (the keyboard covers only the bottom); messages below
+        // the buttons on top, the messages under them (oldest first, like a chat),
+        // the writing row at the bottom: the window shrinks for the keyboard (adjustResize), so it stays above it
         bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(16), dp(8), dp(16), dp(10));
+        bar.setPadding(dp(24), dp(12), dp(24), dp(14));
         bar.setBackgroundColor(Color.parseColor("#14263A"));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
-        top.setPadding(dp(16), dp(8), dp(16), 0);
+        top.setPadding(dp(24), dp(14), dp(24), dp(12));
         root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // when the keyboard opens the list gets shorter: keep the newest message in sight
+        scroll.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {
+            if (bar.getVisibility() == View.VISIBLE && bt - t != ob - ot) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+        });
         setContentView(root);
     }
 
@@ -184,8 +189,8 @@ public class FamilyActivity extends Activity {
         for (int i = 0; i < PHRASES.length; i++) {
             if (i % 3 == 0) {
                 pr = new LinearLayout(this);
-                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
-                rl.setMargins(0, dp(6), 0, 0);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
+                rl.setMargins(0, dp(10), 0, 0);
                 top.addView(pr, rl);
             }
             final String ph = PHRASES[i];
@@ -193,13 +198,13 @@ public class FamilyActivity extends Activity {
             b.setTextSize(14);
             b.setMaxLines(1);
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-            bl.setMargins(dp(3), 0, dp(3), 0);
+            bl.setMargins(dp(6), 0, dp(6), 0);
             pr.addView(b, bl);
         }
 
-        // the messages under the buttons, the newest first
+        // the messages under the buttons, the oldest first and the newest just above the writing row
         List<Contacts.Message> msgs = Contacts.messages(this, k.id);
-        for (int i = msgs.size() - 1; i >= 0; i--) col.addView(bubble(msgs.get(i)));
+        for (int i = 0; i < msgs.size(); i++) col.addView(bubble(msgs.get(i)));
         box = new EditText(this);
         box.setText(draft);
         box.setHint("Kirjoita viesti");
@@ -236,7 +241,7 @@ public class FamilyActivity extends Activity {
         Button kb = small("⌨✕", Color.TRANSPARENT, this::hideKeyboard);
         bar.addView(kb, new LinearLayout.LayoutParams(dp(52), dp(44)));
         bar.setVisibility(View.VISIBLE);
-        scroll.post(() -> scroll.scrollTo(0, 0));
+        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
     }
 
     static final String[] EMOJIS = {
@@ -461,7 +466,7 @@ public class FamilyActivity extends Activity {
         t.setBackground(rounded(m.out ? Color.parseColor("#1F6E4A") : CARD));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.gravity = m.out ? Gravity.END : Gravity.START;
-        lp.setMargins(m.out ? dp(60) : 0, dp(8), m.out ? 0 : dp(60), 0);
+        lp.setMargins(m.out ? dp(72) : 0, dp(12), m.out ? 0 : dp(72), 0);
         t.setLayoutParams(lp);
         return t;
     }

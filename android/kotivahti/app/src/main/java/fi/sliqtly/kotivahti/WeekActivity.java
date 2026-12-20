@@ -43,6 +43,8 @@ public class WeekActivity extends Activity {
     private final SimpleDateFormat ymd = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
     /** the grids fetched, by their first day */
     private final Map<String, JSONObject> pages = new HashMap<>();
+    /** the grids that could not be fetched this time */
+    private final java.util.Set<String> failed = new java.util.HashSet<>();
     /** months from the current one */
     private int month;
     private String selected;
@@ -107,6 +109,7 @@ public class WeekActivity extends Activity {
     protected void onResume() {
         super.onResume();
         pages.clear();
+        failed.clear();
         show();
         final android.content.Context app = getApplicationContext();
         new Thread(() -> {
@@ -151,9 +154,9 @@ public class WeekActivity extends Activity {
             final android.content.Context app = getApplicationContext();
             new Thread(() -> {
                 JSONObject o = WardenFeed.fetchRange(app, from, 42);
-                if (o == null) return;
                 runOnUiThread(() -> {
-                    pages.put(from, o);
+                    if (o == null) failed.add(from);
+                    else pages.put(from, o);
                     if (month == shown) draw(o);
                 });
             }, "kotivahti-month").start();
@@ -176,6 +179,7 @@ public class WeekActivity extends Activity {
 
     private void draw(JSONObject pageData) {
         Map<String, JSONArray> items = days(pageData);
+        boolean noPage = pageData == null && failed.contains(ymd.format(gridStart().getTime()));
         int thisMonth = first().get(Calendar.MONTH);
 
         grid.removeAllViews();
@@ -216,7 +220,7 @@ public class WeekActivity extends Activity {
             if (first || has) {
                 dayHead(day, wdays);
                 if (!has) {
-                    col.addView(line(items.containsKey(day) || pageData != null ? "Ei merkintöjä" : "Haetaan…", 17, MUTED));
+                    col.addView(line(items.containsKey(day) || pageData != null ? "Ei merkintöjä" : noPage ? "Tätä kuukautta ei saatu haettua." : "Haetaan…", 17, MUTED));
                 } else {
                     for (int k = 0; k < list.length(); k++) col.addView(item(list.optJSONObject(k)));
                 }
