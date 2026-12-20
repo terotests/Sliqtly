@@ -17,6 +17,11 @@ Link or Samsung Kids. Kotivahti is the device's **Device Owner**:
   of the parent's time (Settings, +15 min, change PIN, lock now, give the
   device back). The PIN is set on the first start or from the Mac, and kept
   as a salted PBKDF2 hash. Five wrong tries lock it for a minute.
+- **Omat kuvat** tile: a camera plugged in by USB (e.g. a Kodak Charmera
+  keychain camera, which shows up as a USB drive) is offered at once
+  ("Tuodaanko N uutta kuvaa?"); the JPEGs are copied into Kotivahti's own
+  folder and stay only on the device, the camera keeps its copies. Grid,
+  one big picture with ← →, delete. Needs `setup-device.sh photos` once.
 - **No other calls or SMS**: with no family numbers `DISALLOW_OUTGOING_CALLS`
   and `DISALLOW_SMS` hold; incoming calls from others are rejected by the
   call screening role. Emergency calls always work. Mobile data and Wi-Fi

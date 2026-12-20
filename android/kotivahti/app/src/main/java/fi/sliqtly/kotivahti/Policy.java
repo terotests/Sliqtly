@@ -163,6 +163,12 @@ final class Policy {
         if (calls && dialer != null) kiosk.add(dialer);
         // Samsung's call screen is its own package
         if (calls) kiosk.add("com.samsung.android.incallui");
+        // the parent's time: Settings opens even if the kiosk lock could not be lifted
+        // (a lock started by another task of ours, e.g. after an update, cannot be stopped from here)
+        if (Parent.active(c)) {
+            kiosk.add("com.android.settings");
+            kiosk.add("com.android.bluetooth");
+        }
         d.setLockTaskPackages(a, kiosk.toArray(new String[0]));
         // home and the power menu work; notifications and recent apps do not
         d.setLockTaskFeatures(a, DevicePolicyManager.LOCK_TASK_FEATURE_HOME
