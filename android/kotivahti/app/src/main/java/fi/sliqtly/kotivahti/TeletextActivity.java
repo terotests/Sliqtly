@@ -100,6 +100,12 @@ public class TeletextActivity extends Activity {
         nav.addView(where, new LinearLayout.LayoutParams(dp(200), ViewGroup.LayoutParams.WRAP_CONTENT));
         nav.addView(flat("›", 32, v -> turn(1)), new LinearLayout.LayoutParams(dp(80), dp(56)));
         root.addView(nav);
+        TextView src = new TextView(this);
+        src.setText(Teletext.SOURCE);
+        src.setTextColor(Color.parseColor("#8FA3B8"));
+        src.setTextSize(13);
+        src.setGravity(Gravity.CENTER);
+        root.addView(src);
         setContentView(root);
         open(page);
     }

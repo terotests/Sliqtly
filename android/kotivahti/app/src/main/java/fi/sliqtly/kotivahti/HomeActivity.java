@@ -242,6 +242,9 @@ public class HomeActivity extends Activity {
         box.addView(ttImg, wide
                 ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        TextView src = text(Teletext.SOURCE, 12);
+        src.setTextColor(Color.parseColor("#8FA3B8"));
+        box.addView(src);
         ttShow(false);
         return box;
     }

@@ -8,8 +8,6 @@ import android.graphics.BitmapFactory;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -20,13 +18,18 @@ import java.net.URLEncoder;
  * its JSON, the subpage itself as Yle's own 720x456 picture. The API needs the
  * family's own free app_id/app_key; they are entered on the tablet (parent
  * mode, or from the Mac with setup-device.sh yle) and never kept in the repo.
- * The last picture of each page stays on disk for a start without network.
+ * Yle's terms forbid storing its material, so pictures are kept only in
+ * memory while the app runs, and the panel names Yle as the source.
  */
 final class Teletext {
     static final String BASE = "https://external.api.yle.fi/v1/teletext/";
     /** the pages offered on the home screen: front page and news */
     static final int[] PAGES = {100, 102, 130, 201};
     static final String[] NAMES = {"Etusivu", "Kotimaa", "Ulkomaat", "Urheilu"};
+
+    static final String SOURCE = "Lähde: Yle Teksti-TV";
+    /** the pictures of this run, in memory only (about 1.3 MB each) */
+    private static final android.util.LruCache<String, Bitmap> MEM = new android.util.LruCache<>(12);
 
     private Teletext() {}
 
@@ -65,31 +68,24 @@ final class Teletext {
         }
     }
 
-    /** a subpage's picture, fresh or the last one kept; null if neither; off the main thread */
+    /** a subpage's picture, fresh or the one in memory; null if neither; off the main thread */
     static Bitmap picture(Context c, int page, int sub) {
-        File f = new File(c.getFilesDir(), "teletext/" + page + "_" + sub + ".png");
         try {
             byte[] b = get(BASE + "images/" + page + "/" + sub + ".png?" + auth(c));
-            if (b != null) {
-                Bitmap bm = BitmapFactory.decodeByteArray(b, 0, b.length);
-                if (bm != null) {
-                    f.getParentFile().mkdirs();
-                    FileOutputStream o = new FileOutputStream(f);
-                    o.write(b);
-                    o.close();
-                    return bm;
-                }
+            Bitmap bm = b == null ? null : BitmapFactory.decodeByteArray(b, 0, b.length);
+            if (bm != null) {
+                MEM.put(page + "_" + sub, bm);
+                return bm;
             }
         } catch (Exception e) {
-            // no network: the kept one
+            // no network: the one in memory
         }
-        return f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
+        return MEM.get(page + "_" + sub);
     }
 
-    /** the last kept picture, for drawing at once on the main thread */
+    /** the picture in memory, for drawing at once on the main thread */
     static Bitmap kept(Context c, int page, int sub) {
-        File f = new File(c.getFilesDir(), "teletext/" + page + "_" + sub + ".png");
-        return f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
+        return MEM.get(page + "_" + sub);
     }
 
     private static byte[] get(String url) throws Exception {
