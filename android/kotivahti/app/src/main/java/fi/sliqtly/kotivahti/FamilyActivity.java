@@ -23,6 +23,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -141,7 +142,16 @@ public class FamilyActivity extends Activity {
         for (int i = 0; i < all.size(); i++) {
             final Contacts.Contact k = all.get(i);
             LinearLayout card = row(COLORS[i % COLORS.length]);
-            card.addView(face(k, 76));
+            View fc = face(k, 76);
+            if (k.unread > 0) {
+                FrameLayout fr = new FrameLayout(this);
+                fr.setLayoutParams(fc.getLayoutParams());
+                fc.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                fr.addView(fc);
+                fr.addView(Badge.make(this, k.unread), Badge.params(this, 30));
+                fc = fr;
+            }
+            card.addView(fc);
             TextView name = text(k.name + (k.unread > 0 ? "  (" + k.unread + " uutta)" : ""), 24);
             name.setGravity(Gravity.CENTER_VERTICAL);
             card.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));

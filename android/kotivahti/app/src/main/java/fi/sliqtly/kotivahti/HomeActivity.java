@@ -378,13 +378,21 @@ public class HomeActivity extends Activity {
     /** the family screen: calls and messages to the family's numbers */
     private View familyTile() {
         int unread = Contacts.unread(this);
-        View t = tileView(getDrawable(R.drawable.family), unread > 0 ? "Perhe (" + unread + ")" : "Perhe");
+        View t = tileView(getDrawable(R.drawable.family), "Perhe");
         t.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this, FamilyActivity.class));
             }
         });
-        return t;
+        if (unread == 0) return t;
+        // new messages: a red dot with the count on the tile's corner
+        FrameLayout f = new FrameLayout(this);
+        f.setLayoutParams(t.getLayoutParams());
+        f.setClipChildren(false);
+        t.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        f.addView(t);
+        f.addView(Badge.make(this, unread), Badge.params(this, 44));
+        return f;
     }
 
     /** "Omat kuvat": pictures from a camera plugged in by USB */
