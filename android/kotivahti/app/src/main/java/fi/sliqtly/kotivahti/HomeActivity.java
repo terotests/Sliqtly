@@ -139,7 +139,7 @@ public class HomeActivity extends Activity {
         if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
         tiles.add(photosTile());
         tiles.add(newsTile(R.drawable.kidsnews, "Lasten uutiset", NewsActivity.KIDS));
-        tiles.add(newsTile(R.drawable.news, "Helsingin Sanomat", NewsActivity.START));
+        tiles.add(newsTile(R.drawable.news, "Hesari", NewsActivity.START));
         for (String p : Policy.allowed(this)) {
             View t = tile(p);
             if (t != null) tiles.add(t);
@@ -445,7 +445,7 @@ public class HomeActivity extends Activity {
         iv.setElevation(dp(4)); // the icon floats a little over the face
         int side = tileDp * 52 / 100;
         t.addView(iv, new LinearLayout.LayoutParams(dp(side), dp(side)));
-        TextView tv = text(label, tileDp >= 180 ? 20 : 17);
+        TextView tv = text(label, tileDp >= 180 ? 20 : tileDp >= 150 ? 17 : 15);
         tv.setMaxLines(2);
         tv.setShadowLayer(dp(3), 0, dp(1), Color.parseColor("#80000000"));
         tv.setPadding(0, dp(8), 0, 0);
