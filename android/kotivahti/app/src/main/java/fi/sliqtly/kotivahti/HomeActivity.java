@@ -81,6 +81,8 @@ public class HomeActivity extends Activity {
         usb.addDataScheme("file");
         registerReceiver(mounted, usb);
         show();
+        handler.post(feed);
+        handler.post(clock);
     }
 
     @Override
@@ -88,6 +90,8 @@ public class HomeActivity extends Activity {
         super.onPause();
         unregisterReceiver(changed);
         unregisterReceiver(mounted);
+        handler.removeCallbacks(feed);
+        handler.removeCallbacks(clock);
     }
 
     @Override
@@ -99,6 +103,7 @@ public class HomeActivity extends Activity {
         boolean parent = Parent.active(this);
         lock(!parent && Pin.isSet(this));
         root.removeAllViews();
+        panel = null;
         root.addView(parent ? parentView() : kioskView());
         root.addView(corner(), new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.TOP | Gravity.END));
         if (!Pin.isSet(this) && !asking) askNewPin(false);
@@ -120,14 +125,17 @@ public class HomeActivity extends Activity {
     // --- views ---
 
     private View kioskView() {
-        LinearLayout col = column();
-        col.setGravity(Gravity.CENTER);
-        if (!Policy.owner(this)) {
-            col.addView(text("Kotivahti ei vielä hallitse laitetta: aja setup-device.sh Macilta.", 16));
-        }
-        int count = (Contacts.all(this).isEmpty() ? 0 : 1) + 3 + Policy.allowed(this).size();
-        layoutTiles(count); // tileDp before the tiles are made
+        android.content.res.Configuration cf = getResources().getConfiguration();
+        boolean wide = cf.screenWidthDp > cf.screenHeightDp;
+        int w = cf.screenWidthDp, h = cf.screenHeightDp;
+
         List<View> tiles = new ArrayList<>();
+        int count = (Contacts.all(this).isEmpty() ? 0 : 1) + 3 + Policy.allowed(this).size();
+        // the Warden panel takes the top (standing) or the left (lying); the tiles share the rest
+        int panelH = wide ? h - 40 : Math.min(360, h * 36 / 100);
+        int tilesW = wide ? w * 56 / 100 - 24 : w - 32;
+        int tilesH = wide ? h - 40 : h - panelH - 56;
+        int per = layoutTiles(count, tilesW, tilesH); // tileDp before the tiles are made
         if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
         tiles.add(photosTile());
         tiles.add(newsTile(R.drawable.kidsnews, "Lasten uutiset", NewsActivity.KIDS));
@@ -136,33 +144,220 @@ public class HomeActivity extends Activity {
             View t = tile(p);
             if (t != null) tiles.add(t);
         }
-        int per = layoutTiles(tiles.size());
+        per = layoutTiles(tiles.size(), tilesW, tilesH);
+
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setGravity(Gravity.CENTER);
         LinearLayout row = null;
         for (int i = 0; i < tiles.size(); i++) {
             if (i % per == 0) {
                 row = new LinearLayout(this);
                 row.setGravity(Gravity.CENTER);
-                col.addView(row);
+                grid.addView(row);
             }
             row.addView(tiles.get(i));
         }
-        ScrollView s = new ScrollView(this);
-        s.setFillViewport(true);
-        s.addView(col);
-        return s;
+
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(22), dp(16), dp(22), dp(16));
+        GradientDrawable pb = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor("#2A3F57"), Color.parseColor("#1A2738")});
+        pb.setCornerRadius(dp(24));
+        pb.setStroke(dp(1), Color.parseColor("#3E5C7C"));
+        panel.setBackground(pb);
+        panel.setElevation(dp(8));
+        fillPanel(WardenFeed.cached(this));
+
+        LinearLayout all = new LinearLayout(this);
+        all.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        all.setPadding(dp(16), dp(20), dp(16), dp(16));
+        if (!Policy.owner(this)) all.addView(text("Kotivahti ei vielä hallitse laitetta: aja setup-device.sh Macilta.", 16));
+        LinearLayout.LayoutParams plp = wide
+                ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 44)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(panelH));
+        plp.setMargins(dp(8), dp(8), dp(8), dp(12));
+        all.addView(panel, plp);
+        all.addView(grid, wide
+                ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 56)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        return all;
     }
 
-    /** picks columns and tileDp so every tile fits without scrolling; returns the columns */
-    private int layoutTiles(int n) {
-        android.content.res.Configuration c = getResources().getConfiguration();
-        int w = c.screenWidthDp, h = c.screenHeightDp - 24;
+    // --- the Warden panel: clock, weather, today and tomorrow ---
+
+    private LinearLayout panel;
+    private static final long FEED_EVERY_MS = 5 * 60 * 1000;
+    private static final String[] WEEKDAYS = {"sunnuntai", "maanantai", "tiistai", "keskiviikko", "torstai", "perjantai", "lauantai"};
+
+    private final Runnable feed = new Runnable() {
+        public void run() {
+            final Context app = getApplicationContext();
+            new Thread(new Runnable() {
+                public void run() {
+                    final WardenFeed.Result r = WardenFeed.fetch(app);
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            if (panel == null) return;
+                            if (r.data != null) fillPanel(r.data);
+                            else if (r.unpaired) fillPanel(null);
+                        }
+                    });
+                }
+            }, "kotivahti-warden").start();
+            handler.postDelayed(this, FEED_EVERY_MS);
+        }
+    };
+
+    /** the clock turns each minute */
+    private final Runnable clock = new Runnable() {
+        public void run() {
+            if (panel != null) fillPanel(WardenFeed.paired(HomeActivity.this) ? WardenFeed.cached(HomeActivity.this) : null);
+            handler.postDelayed(this, 60000 - System.currentTimeMillis() % 60000 + 50);
+        }
+    };
+
+    private TextView left(String s, int sp, String color) {
+        TextView t = text(s, sp);
+        t.setGravity(Gravity.START);
+        if (color != null) t.setTextColor(Color.parseColor(color));
+        return t;
+    }
+
+    private void fillPanel(org.json.JSONObject d) {
+        panel.removeAllViews();
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout when = new LinearLayout(this);
+        when.setOrientation(LinearLayout.VERTICAL);
+        TextView clk = left(String.format(java.util.Locale.ROOT, "%02d:%02d",
+                now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE)), 44, null);
+        clk.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        when.addView(clk);
+        when.addView(left(WEEKDAYS[now.get(java.util.Calendar.DAY_OF_WEEK) - 1] + " "
+                + now.get(java.util.Calendar.DAY_OF_MONTH) + "." + (now.get(java.util.Calendar.MONTH) + 1) + ".", 18, "#B8C7D9"));
+        top.addView(when, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        org.json.JSONObject wx = d == null ? null : d.optJSONObject("weather");
+        if (wx != null && wx.optJSONObject("now") != null) {
+            org.json.JSONObject n = wx.optJSONObject("now");
+            LinearLayout weather = new LinearLayout(this);
+            weather.setOrientation(LinearLayout.VERTICAL);
+            weather.setGravity(Gravity.END);
+            TextView t = text(WardenFeed.icon(n.optInt("code", -1)) + " " + Math.round(n.optDouble("temp")) + "°", 38);
+            t.setGravity(Gravity.END);
+            weather.addView(t);
+            String sub = wx.optString("place", "");
+            org.json.JSONArray wd = wx.optJSONArray("days");
+            if (wd != null && wd.length() > 0) {
+                org.json.JSONObject td = wd.optJSONObject(0);
+                sub += "  ↑" + Math.round(td.optDouble("max")) + "° ↓" + Math.round(td.optDouble("min")) + "°";
+            }
+            TextView st = text(sub.trim(), 15);
+            st.setGravity(Gravity.END);
+            st.setTextColor(Color.parseColor("#B8C7D9"));
+            weather.addView(st);
+            top.addView(weather);
+        }
+        panel.addView(top);
+
+        if (d == null) {
+            TextView t = left(WardenFeed.paired(this) ? "Warden ei juuri nyt vastaa."
+                    : "Perheen kalenteri näkyy tässä, kun Warden on liitetty (vanhemman tila → Liitä Warden).", 16, "#B8C7D9");
+            t.setPadding(0, dp(12), 0, 0);
+            panel.addView(t);
+            return;
+        }
+        org.json.JSONArray days = d.optJSONArray("days");
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; days != null && i < Math.min(2, days.length()); i++) {
+            org.json.JSONObject day = days.optJSONObject(i);
+            TextView head = left(i == 0 ? "Tänään" : "Huomenna", 17, "#FFD27A");
+            head.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            head.setPadding(0, dp(10), 0, dp(2));
+            list.addView(head);
+            org.json.JSONArray items = day == null ? null : day.optJSONArray("items");
+            if (items == null || items.length() == 0) {
+                list.addView(left("Ei merkintöjä", 16, "#8FA3B8"));
+                continue;
+            }
+            for (int k = 0; k < items.length(); k++) {
+                org.json.JSONObject it = items.optJSONObject(k);
+                String time = hhmm(it.optString("start", ""));
+                String line = (time.isEmpty() ? "" : time + "  ") + it.optString("title", "");
+                String ward = it.optString("ward", "");
+                if (!ward.isEmpty()) line += " · " + ward;
+                TextView tv = left((it.optBoolean("important") ? "❗ " : "• ") + line, 17, null);
+                tv.setMaxLines(1);
+                tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                list.addView(tv);
+            }
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(list);
+        panel.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+    }
+
+    /** a code for Warden (📱 → Kotinäyttö tabletille → Liitä näyttö); closes itself once paired */
+    private void pairWarden() {
+        final Context app = getApplicationContext();
+        final TextView code = text("······", 56);
+        code.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        code.setTextColor(ACCENT);
+        TextView how = text("Avaa Warden puhelimella: 📱 → Kotinäyttö tabletille → Liitä näyttö, ja syötä koodi. Koodi on voimassa 15 minuuttia.", 16);
+        how.setTextColor(Color.DKGRAY);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(16), dp(24), dp(8));
+        box.addView(how);
+        box.addView(code);
+        final AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Liitä Warden").setView(box)
+                .setNegativeButton("Sulje", null).show();
+        final long until = System.currentTimeMillis() + 15 * 60 * 1000;
+        new Thread(new Runnable() {
+            public void run() {
+                final String c = WardenFeed.pairCode(app);
+                runOnUiThread(new Runnable() {
+                    public void run() { code.setText(c != null ? c : "Ei yhteyttä"); }
+                });
+                if (c == null) return;
+                while (dlg.isShowing() && System.currentTimeMillis() < until) {
+                    try { Thread.sleep(4000); } catch (InterruptedException e) { return; }
+                    final WardenFeed.Result r = WardenFeed.fetch(app);
+                    if (r.data != null) {
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                dlg.dismiss();
+                                android.widget.Toast.makeText(HomeActivity.this, "Warden liitetty", android.widget.Toast.LENGTH_SHORT).show();
+                                show();
+                            }
+                        });
+                        return;
+                    }
+                }
+            }
+        }, "kotivahti-pair").start();
+    }
+
+    /** "2026-12-20T10:30", "10:30:00" or "10:30" → "10:30" */
+    static String hhmm(String s) {
+        int t = s.indexOf('T');
+        if (t >= 0) s = s.substring(t + 1);
+        return s.length() >= 5 && s.charAt(2) == ':' ? s.substring(0, 5) : "";
+    }
+
+    /** picks columns and tileDp so every tile fits in w × h dp; returns the columns */
+    private int layoutTiles(int n, int w, int h) {
         int best = 3, bestSide = 0;
         for (int cols = 2; cols <= 5; cols++) {
             int rows = Math.max(1, (n + cols - 1) / cols);
-            int side = Math.min(w / cols - 20, h / rows - 24);
+            int side = Math.min(w / cols - 20, h / rows - 26); // margins and the shadow
             if (side > bestSide) { bestSide = side; best = cols; }
         }
-        tileDp = Math.max(110, Math.min(200, bestSide));
+        tileDp = Math.max(96, Math.min(170, bestSide));
         return best;
     }
 
@@ -300,6 +495,11 @@ public class HomeActivity extends Activity {
                         });
                     }
                 }, "kotivahti-settings").start();
+            }
+        }));
+        col.addView(button(WardenFeed.paired(this) ? "Warden liitetty ✓ (liitä uudelleen)" : "Liitä Warden", new Runnable() {
+            public void run() {
+                pairWarden();
             }
         }));
         col.addView(button("Perheen numerot", new Runnable() {
