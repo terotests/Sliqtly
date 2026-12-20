@@ -187,7 +187,7 @@ public class PhotosActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("Poistetaanko kuva?")
                 .setPositiveButton("Poista", (d, w) -> {
-                    f.delete();
+                    Photos.delete(this, f);
                     thumbs.remove(f.getPath());
                     if (open >= pics.size() - 1) open = pics.size() - 2;
                     show();

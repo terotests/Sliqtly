@@ -79,8 +79,24 @@ final class Photos {
 
     /** the same camera file again: same name and size (cameras reuse names after a new card, so size too) */
     private static boolean have(Context c, File f) {
-        File mine = new File(dir(c), target(f));
-        return mine.exists() && mine.length() == f.length();
+        String t = target(f);
+        File mine = new File(dir(c), t);
+        if (mine.exists() && mine.length() == f.length()) return true;
+        return deleted(c).contains(t + ":" + f.length());
+    }
+
+    /** pictures deleted on the tablet: not offered again while still on the camera */
+    private static java.util.Set<String> deleted(Context c) {
+        return c.getSharedPreferences("photos", Context.MODE_PRIVATE)
+                .getStringSet("deleted", Collections.<String>emptySet());
+    }
+
+    /** deletes the tablet's copy and remembers it, so the camera's copy is not brought back */
+    static void delete(Context c, File mine) {
+        java.util.Set<String> d = new java.util.HashSet<>(deleted(c));
+        d.add(mine.getName() + ":" + mine.length());
+        c.getSharedPreferences("photos", Context.MODE_PRIVATE).edit().putStringSet("deleted", d).apply();
+        mine.delete();
     }
 
     /** DCIM/100MEDIA/IMG0001.JPG → 100MEDIA_IMG0001.jpg */
