@@ -39,7 +39,7 @@ jobs:
         run: sh scripts/ci-git-auth.sh
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       # esbuild, which shrinks the compiled bundles (scripts/build.mjs)
       - run: npm ci --no-audit --no-fund
       # programs on slides (```app) run in CErXes built to WebAssembly
