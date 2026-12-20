@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- the parent's time ends on the minute: an exact relock alarm -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <!-- the private DNS check (setGlobalPrivateDnsModeSpecifiedHost) asks the host over the network -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- the family screen: calls and text messages to the family's numbers only
@@ -56,6 +59,13 @@
             android:exported="false"
             android:lockTaskMode="if_whitelisted"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
+
+        <!-- Helsingin Sanomat: a web view that opens only hs.fi and its sign-in -->
+        <activity
+            android:name=".NewsActivity"
+            android:exported="false"
+            android:lockTaskMode="if_whitelisted"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
 
         <!-- Device Owner: adb shell dpm set-device-owner fi.sliqtly.kotivahti/.Admin -->
         <receiver

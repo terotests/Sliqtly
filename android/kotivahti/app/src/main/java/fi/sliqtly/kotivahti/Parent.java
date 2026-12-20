@@ -22,7 +22,13 @@ final class Parent {
     static void start(Context c, int minutes) {
         long at = Math.max(System.currentTimeMillis(), until(c)) + minutes * 60000L;
         Policy.prefs(c).edit().putLong("parentUntil", at).apply();
-        alarm(c).set(AlarmManager.RTC_WAKEUP, at, relock(c));
+        AlarmManager am = alarm(c);
+        // a plain set() may come over ten minutes late; the kiosk must lock on time
+        if (android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, relock(c));
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, relock(c));
+        }
         Policy.applyAsync(c, null);
     }
 
