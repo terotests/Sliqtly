@@ -128,7 +128,8 @@ public class HomeActivity extends Activity {
         List<View> tiles = new ArrayList<>();
         if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
         tiles.add(photosTile());
-        tiles.add(newsTile());
+        tiles.add(newsTile(R.drawable.kidsnews, "Lasten uutiset", NewsActivity.KIDS));
+        tiles.add(newsTile(R.drawable.news, "Helsingin Sanomat", NewsActivity.START));
         for (String p : Policy.allowed(this)) {
             View t = tile(p);
             if (t != null) tiles.add(t);
@@ -174,11 +175,11 @@ public class HomeActivity extends Activity {
     }
 
     /** Helsingin Sanomat in a locked web view (hs.fi and its sign-in only) */
-    private View newsTile() {
-        View t = tileView(getDrawable(R.drawable.news), "Helsingin Sanomat");
+    private View newsTile(int icon, String label, final String url) {
+        View t = tileView(getDrawable(icon), label);
         t.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, NewsActivity.class));
+                startActivity(new Intent(HomeActivity.this, NewsActivity.class).putExtra(NewsActivity.EXTRA_URL, url));
             }
         });
         return t;

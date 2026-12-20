@@ -25,6 +25,11 @@ import android.widget.Toast;
  */
 public class NewsActivity extends Activity {
     static final String START = "https://www.hs.fi/";
+    /** HS Lasten uutiset, its own tile */
+    static final String KIDS = "https://www.hs.fi/lastenuutiset/";
+    static final String EXTRA_URL = "url";
+
+    private String start = START;
     /** a page opens only on these hosts or their subdomains */
     static final String[] HOSTS = {"hs.fi", "sanoma.fi", "sanoma.com"};
 
@@ -40,6 +45,8 @@ public class NewsActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        String u = getIntent().getStringExtra(EXTRA_URL);
+        if (u != null && allowed(Uri.parse(u))) start = u;
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setBackgroundColor(Color.WHITE);
@@ -50,7 +57,7 @@ public class NewsActivity extends Activity {
             public void onClick(View v) { finish(); }
         }));
         bar.addView(button("Etusivu", new View.OnClickListener() {
-            public void onClick(View v) { web.loadUrl(START); }
+            public void onClick(View v) { web.loadUrl(start); }
         }));
         col.addView(bar);
 
@@ -82,7 +89,7 @@ public class NewsActivity extends Activity {
         col.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(col);
         if (b != null) web.restoreState(b);
-        else web.loadUrl(START);
+        else web.loadUrl(start);
     }
 
     private Button button(String label, View.OnClickListener l) {
