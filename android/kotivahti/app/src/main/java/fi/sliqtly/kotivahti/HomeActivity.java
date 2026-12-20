@@ -323,7 +323,7 @@ public class HomeActivity extends Activity {
                 startActivity(new Intent(HomeActivity.this, WeekActivity.class));
             }
         });
-        list.addView(left("Koko viikko ›", 15, "#8FC1FF"));
+        list.addView(left("Kalenteri ›", 15, "#8FC1FF"));
         ScrollView sv = new ScrollView(this);
         sv.addView(list);
         panel.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));

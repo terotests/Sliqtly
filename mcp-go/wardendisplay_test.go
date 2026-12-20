@@ -161,6 +161,37 @@ func TestWardenDisplay(t *testing.T) {
 	eq(t, len(deps), 2, "only the lines picked")
 	eq(t, deps[0], map[string]any{"line": "30", "to": "Pyynikintori", "at": "09:34", "min": float64(4), "live": true}, "the next one first, in the space's time")
 
+	// a calendar page: a month's grid from any day within a year
+	var cal struct {
+		From string `json:"from"`
+		Days []struct {
+			Day   string           `json:"day"`
+			Items []map[string]any `json:"items"`
+		} `json:"days"`
+		Weather any `json:"weather"`
+	}
+	code, body = call("GET", "data?from=2026-11-30&days=42", secret, "")
+	json.Unmarshal([]byte(body), &cal)
+	eq(t, []any{code, cal.From, len(cal.Days), cal.Days[41].Day, cal.Weather == nil}, []any{200, "2026-11-30", 42, "2027-01-10", true}, "six weeks of days, no weather")
+	count := 0
+	for _, dd := range cal.Days {
+		for _, it := range dd.Items {
+			if it["title"] == "Koulu" {
+				count++
+			}
+		}
+	}
+	eq(t, []any{count, cal.Days[4].Items[0]["start"]}, []any{3, "08:15"}, "a weekly entry on each Friday until it ends")
+	code, body = call("GET", "data?from=2026-11-20", secret, "")
+	json.Unmarshal([]byte(body), &cal)
+	eq(t, []any{code, len(cal.Days)}, []any{200, 7}, "seven days by default")
+	for _, bad := range []string{"from=2028-01-01", "from=2025-01-01", "from=nope", "from=2026-12-01&days=43", "from=2026-12-01&days=0"} {
+		code, _ = call("GET", "data?"+bad, secret, "")
+		eq(t, code, 400, bad)
+	}
+	code, _ = call("GET", "data?from=2026-12-01", "", "")
+	eq(t, code, 401, "a cal needs the device too")
+
 	// the display's own picker
 	code, body = call("GET", "stops?q=keskustori", secret, "")
 	eq(t, []any{code, strings.Contains(body, `"lines":["3","8A","30"]`)}, []any{200, true}, "stops found with their lines")

@@ -82,6 +82,26 @@ final class WardenFeed {
         return r;
     }
 
+    /**
+     * a calendar page: n days from a date (yyyy-MM-dd), entries only; null
+     * without network or when the server is older and knows no pages (it then
+     * answers with the coming week, which has no "from"); off the main thread
+     */
+    static JSONObject fetchRange(Context c, String from, int days) {
+        try {
+            HttpURLConnection h = open(c, "data?from=" + from + "&days=" + days, "GET");
+            JSONObject o = null;
+            if (h.getResponseCode() == 200) {
+                o = new JSONObject(read(h.getInputStream()));
+                if (!from.equals(o.optString("from"))) o = null;
+            }
+            h.disconnect();
+            return o;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** a code to enter in Warden, or null; off the main thread */
     static String pairCode(Context c) {
         try {
