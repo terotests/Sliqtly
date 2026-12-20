@@ -29,7 +29,7 @@ final class Policy {
     static final String TAG = "Kotivahti";
 
     /** the kiosk's tiles, in order */
-    static final String[] ALLOWED = {"fi.rangergames", "fi.rangergames.solarpilot", "fi.rangergames.deepdiver", "fi.sliqtly.warden"};
+    static final String[] ALLOWED = {"fi.rangergames", "fi.rangergames.solarpilot", "fi.rangergames.deepdiver", "fi.sliqtly.warden", "fi.sliqtly.kuvaalbumi"};
 
     /** hidden on every device; more per device with the CONFIG broadcast (hide=...) */
     static final String[] HIDDEN = {
