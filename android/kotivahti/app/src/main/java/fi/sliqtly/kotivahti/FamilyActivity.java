@@ -58,6 +58,7 @@ public class FamilyActivity extends Activity {
     private EditText box; // the message being written, kept over a redraw
     private ScrollView scroll;
     private LinearLayout bar;
+    private LinearLayout top; // the person's header: back, name, call
     private String draft = "";
     private boolean edit;
 
@@ -78,15 +79,19 @@ public class FamilyActivity extends Activity {
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.setPadding(dp(20), dp(16), dp(20), dp(16));
         scroll.addView(col);
-        // the writing row sits under the scroll, so it rises with the keyboard (adjustResize)
+        // the buttons and the writing row stay on top (the keyboard covers only the bottom); messages below
         bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(16), dp(8), dp(16), dp(10));
         bar.setBackgroundColor(Color.parseColor("#14263A"));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(16), dp(8), dp(16), 0);
+        root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
     }
 
@@ -119,6 +124,8 @@ public class FamilyActivity extends Activity {
         col.removeAllViews();
         bar.removeAllViews();
         bar.setVisibility(View.GONE);
+        top.removeAllViews();
+        top.setVisibility(View.GONE);
         if (edit) editList();
         else if (open != null && Contacts.get(this, open) != null) person(Contacts.get(this, open));
         else list();
@@ -158,12 +165,13 @@ public class FamilyActivity extends Activity {
         name.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         head.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (k.call) head.addView(small("📞 Soita", GREEN, () -> call(k)), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
-        col.addView(head, wide(ViewGroup.LayoutParams.WRAP_CONTENT));
+        top.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        top.setVisibility(View.VISIBLE);
         if (!k.sms) return;
 
-        // the messages, oldest first, the newest just above the phrases
+        // the messages under the buttons, the newest first
         List<Contacts.Message> msgs = Contacts.messages(this, k.id);
-        for (int i = 0; i < msgs.size(); i++) col.addView(bubble(msgs.get(i)));
+        for (int i = msgs.size() - 1; i >= 0; i--) col.addView(bubble(msgs.get(i)));
         box = new EditText(this);
         box.setText(draft);
         box.setHint("Kirjoita viesti");
@@ -201,7 +209,7 @@ public class FamilyActivity extends Activity {
         Button kb = small("⌨✕", Color.TRANSPARENT, this::hideKeyboard);
         bar.addView(kb, new LinearLayout.LayoutParams(dp(52), dp(44)));
         bar.setVisibility(View.VISIBLE);
-        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+        scroll.post(() -> scroll.scrollTo(0, 0));
     }
 
     static final String[] EMOJIS = {
