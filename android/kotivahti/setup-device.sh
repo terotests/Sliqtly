@@ -6,6 +6,7 @@
 #   setup-device.sh install [apk]      Kotivahti + Warden (latest main builds) or the given APK
 #   setup-device.sh owner              make Kotivahti the Device Owner (no accounts on the device!)
 #   setup-device.sh roles              call screening + call redirection roles (family calls)
+#   setup-device.sh photos             let "Omat kuvat" read a USB camera
 #   setup-device.sh pin 4821           set the parent's PIN
 #   setup-device.sh config --es hide a,b --es unhide c ...   any CONFIG extras (see Config.java)
 #   setup-device.sh screensaver        Warden's calendar as the screensaver while charging
@@ -31,6 +32,11 @@ roles() {
     adb shell cmd role add-role-holder android.app.role.CALL_SCREENING $PKG || true
     adb shell cmd role add-role-holder android.app.role.CALL_REDIRECTION $PKG || true
     cfg >/dev/null   # policies again: calls go on once the roles are there
+}
+
+# "Omat kuvat" reads a camera plugged in by USB
+photos() {
+    adb shell appops set --uid $PKG MANAGE_EXTERNAL_STORAGE allow
 }
 
 cmd=${1:-status}
@@ -70,12 +76,16 @@ owner)
     fi
     adb shell dpm set-device-owner $PKG/.Admin
     roles
+    photos
 
     adb shell am start -n $PKG/.HomeActivity
     echo "Kotivahti is the owner. Next: the PIN on the device or 'setup-device.sh pin <4-8 numbers>'."
     ;;
 roles)
     roles
+    ;;
+photos)
+    photos
     ;;
 pin)
     cfg --es pin "$1"

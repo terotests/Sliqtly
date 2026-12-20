@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a small camera with a picture: the "Omat kuvat" tile -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp" android:height="128dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#D9A21B" android:pathData="M16,2h32a14,14 0,0 1,14 14v32a14,14 0,0 1,-14 14h-32a14,14 0,0 1,-14 -14v-32a14,14 0,0 1,14 -14z" />
+    <path android:fillColor="#FFF8EF" android:pathData="M10,20h12l4,-6h12l4,6h12a2,2 0,0 1,2 2v26a2,2 0,0 1,-2 2h-44a2,2 0,0 1,-2 -2v-26a2,2 0,0 1,2 -2z" />
+    <path android:fillColor="#16324F" android:pathData="M32,35m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0" />
+    <path android:fillColor="#2B8BC6" android:pathData="M32,35m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+    <path android:fillColor="#E4572E" android:pathData="M46,24h5v3h-5z" />
+</vector>
