@@ -15,7 +15,7 @@ android {
         // Android 10: private DNS, lock task features, call screening
         minSdk 29
         targetSdk 34
-        versionCode 4
+        versionCode 9
         versionName "1.1.2"
     }
 
