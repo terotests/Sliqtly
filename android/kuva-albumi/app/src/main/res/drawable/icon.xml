@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a photo with a map pin -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#2E86AB" android:pathData="M16,2h32a14,14 0,0 1,14 14v32a14,14 0,0 1,-14 14h-32a14,14 0,0 1,-14 -14v-32a14,14 0,0 1,14 -14z" />
+    <path android:fillColor="#FFF8EF" android:pathData="M12,16h40v32h-40z" />
+    <path android:fillColor="#7BC47F" android:pathData="M15,45L27,29L35,39L41,33L49,45Z" />
+    <path android:fillColor="#F6C445" android:pathData="M44,24m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <path android:fillColor="#E4572E" android:pathData="M32,8C26.5,8 22.5,12 22.5,17C22.5,23.5 32,33 32,33C32,33 41.5,23.5 41.5,17C41.5,12 37.5,8 32,8ZM32,20.5A3.5,3.5 0,1 1,32 13.5A3.5,3.5 0,1 1,32 20.5Z" />
+</vector>

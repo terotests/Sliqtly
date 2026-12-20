@@ -1,0 +1,41 @@
+// Kuva-albumi: photos chosen on the Mac (mac/kuva-albumi.py) on an offline
+// map of Finland and Sweden, for the kids' tablets. Plain Android, no
+// libraries. Built by .github/workflows/kuva-albumi-android.yml.
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "fi.sliqtly.kuvaalbumi"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "fi.sliqtly.kuvaalbumi"
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    // One public key for every build, so `adb install -r` updates it.
+    signingConfigs {
+        sideload {
+            storeFile file("../sideload.keystore")
+            storePassword "kuvaalbumi"
+            keyAlias "kuvaalbumi"
+            keyPassword "kuvaalbumi"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.sideload
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
