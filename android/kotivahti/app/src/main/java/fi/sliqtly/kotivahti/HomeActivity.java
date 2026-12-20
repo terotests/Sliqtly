@@ -299,7 +299,7 @@ public class HomeActivity extends Activity {
             head.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             head.setPadding(0, dp(10), 0, dp(2));
             list.addView(head);
-            org.json.JSONArray items = day == null ? null : day.optJSONArray("items");
+            org.json.JSONArray items = day == null ? null : WardenFeed.kidsOnly(day.optJSONArray("items"));
             if (items == null || items.length() == 0) {
                 list.addView(left("Ei merkintöjä", 16, "#8FA3B8"));
                 continue;

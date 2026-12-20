@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Base64;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -100,6 +101,19 @@ final class WardenFeed {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * the entries for the children's tablet: only those that concern a child
+     * (have a ward); the adults' own entries stay off the tablet
+     */
+    static JSONArray kidsOnly(JSONArray items) {
+        JSONArray out = new JSONArray();
+        for (int i = 0; items != null && i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it != null && !it.optString("ward", "").isEmpty()) out.put(it);
+        }
+        return out;
     }
 
     /** a code to enter in Warden, or null; off the main thread */

@@ -168,7 +168,7 @@ public class WeekActivity extends Activity {
             JSONArray a = src == null ? null : src.optJSONArray("days");
             for (int i = 0; a != null && i < a.length(); i++) {
                 JSONObject d = a.optJSONObject(i);
-                if (d != null) m.put(d.optString("day"), d.optJSONArray("items"));
+                if (d != null) m.put(d.optString("day"), WardenFeed.kidsOnly(d.optJSONArray("items")));
             }
         }
         return m;
@@ -179,17 +179,17 @@ public class WeekActivity extends Activity {
         int thisMonth = first().get(Calendar.MONTH);
 
         grid.removeAllViews();
-        int cell = cellSize();
+        int[] cell = cellSize();
         for (String s : SHORT) {
             TextView h = line(s, 14, MUTED);
             h.setGravity(Gravity.CENTER);
-            grid.addView(h, cellParams(cell, dp(26)));
+            grid.addView(h, cellParams(cell[0], dp(26)));
         }
         Calendar c = gridStart();
         for (int i = 0; i < 42; i++) {
             final String day = ymd.format(c.getTime());
             boolean inMonth = c.get(Calendar.MONTH) == thisMonth;
-            grid.addView(dayCell(c.get(Calendar.DAY_OF_MONTH), day, inMonth, items.get(day)), cellParams(cell, cell));
+            grid.addView(dayCell(c.get(Calendar.DAY_OF_MONTH), day, inMonth, items.get(day)), cellParams(cell[0], cell[1]));
             c.add(Calendar.DAY_OF_MONTH, 1);
         }
 
@@ -287,13 +287,25 @@ public class WeekActivity extends Activity {
         return GOLD;
     }
 
-    /** a square cell that lets the grid fit its half (landscape) or the width */
-    private int cellSize() {
+    /** a cell's width and height: the grid fills its width (half in landscape), cells at most square */
+    private int[] cellSize() {
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
         boolean land = m.widthPixels > m.heightPixels;
         int w = (land ? m.widthPixels / 2 : m.widthPixels) - dp(24);
         int h = land ? m.heightPixels - dp(52 + 26 + 40) : (int) (m.heightPixels * 0.45f) - dp(26);
-        return Math.max(dp(36), Math.min(Math.min(w / 7, h / 6) - dp(4), dp(84)));
+        int cw = w / 7 - dp(4);
+        int ch = Math.max(dp(36), Math.min(Math.min(h / 6 - dp(4), cw), dp(84)));
+        return new int[]{cw, ch};
+    }
+
+    /** Warden's roles are often written in English: say them in Finnish */
+    private static String role(String s) {
+        String[][] r = {{"looks after", "hoitaa"}, {"picks up", "hakee"}, {"takes", "vie"}, {"brings", "tuo"},
+                {"drives", "kuljettaa"}, {"pays", "maksaa"}, {"buys", "ostaa"}, {"joins", "mukana"}};
+        for (String[] p : r) {
+            if (s.endsWith(" " + p[0])) return s.substring(0, s.length() - p[0].length()) + p[1];
+        }
+        return s;
     }
 
     private GridLayout.LayoutParams cellParams(int w, int h) {
@@ -344,7 +356,7 @@ public class WeekActivity extends Activity {
         JSONArray who = it.optJSONArray("who");
         if (who != null && who.length() > 0) {
             sub.append(sub.length() > 0 ? "\n" : "").append("🙋 ");
-            for (int i = 0; i < who.length(); i++) sub.append(i > 0 ? ", " : "").append(who.optString(i));
+            for (int i = 0; i < who.length(); i++) sub.append(i > 0 ? ", " : "").append(role(who.optString(i)));
         }
         if (sub.length() > 0) txt.addView(line(sub.toString(), 15, MUTED));
         card.addView(txt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
