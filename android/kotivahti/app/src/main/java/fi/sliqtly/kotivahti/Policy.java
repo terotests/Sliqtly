@@ -179,6 +179,17 @@ final class Policy {
         for (String p : allowed(c)) hide(d, a, p, false);
         if (calls && dialer != null) hide(d, a, dialer, false);
 
+        // RangerGames plays two-player games over Bluetooth (rg.net): the
+        // permission dialogs may not show in the kiosk, so they are given here
+        for (String p : new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.BLUETOOTH_ADVERTISE}) {
+            try {
+                d.setPermissionGrantState(a, "fi.rangergames", p, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+            } catch (Exception e) {
+                // not installed, or Android 11 and older (no such permissions)
+            }
+        }
+
         // Warden shows the nearest stops by the device's rough place
         try {
             d.setPermissionGrantState(a, "fi.sliqtly.warden", Manifest.permission.ACCESS_COARSE_LOCATION,

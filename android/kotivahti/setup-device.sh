@@ -59,6 +59,8 @@ install)
         fi
     fi
     adb install -r "$apk"
+    # an update stops the app: the kiosk's home in front again
+    adb shell am start -n $PKG/.HomeActivity >/dev/null 2>&1 || true
     ;;
 owner)
     n=$(adb shell dumpsys account | grep -c 'Account {' || true)
