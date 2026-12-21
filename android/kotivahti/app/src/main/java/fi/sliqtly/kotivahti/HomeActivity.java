@@ -106,7 +106,7 @@ public class HomeActivity extends Activity {
         panel = null;
         ttImg = null;
         root.addView(parent ? parentView() : kioskView());
-        int cs = !parent && panelSplit ? 64 : 96;
+        int cs = !parent && panelSplit ? 44 : 96;
         root.addView(corner(), new FrameLayout.LayoutParams(dp(cs), dp(cs), Gravity.TOP | Gravity.END));
         if (!Pin.isSet(this) && !asking) askNewPin(false);
     }
@@ -142,7 +142,7 @@ public class HomeActivity extends Activity {
         int ttH = panelSplit ? 64 + TT_MAX * 32 : 0;
         int panelH = wide ? h - 40 : panelSplit ? 250 : panelBig ? Math.min(360, h * 36 / 100) : 190;
         int tilesW = wide ? w * 56 / 100 - 24 : w - 32;
-        int tilesH = wide ? h - 40 : h - panelH - ttH - 56 - (panelSplit ? 44 : 0) + (panelSplit ? 80 : 0); // measured on the tablet: ~130 dp was left over
+        int tilesH = wide ? h - 40 : h - panelH - ttH - 56 - (panelSplit ? 44 : 0) + (panelSplit ? 30 : 0); // measured on the tablet: +80 clipped the third row
         int per = layoutTiles(count, tilesW, tilesH); // tileDp before the tiles are made
         if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
         tiles.add(photosTile());
@@ -187,7 +187,7 @@ public class HomeActivity extends Activity {
         LinearLayout all = new LinearLayout(this);
         all.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         // the apps on top: room above them for the parent's corner, so it covers no app
-        all.setPadding(dp(16), dp(panelSplit ? 64 : 20), dp(16), dp(16));
+        all.setPadding(dp(16), dp(panelSplit ? 40 : 20), dp(16), dp(16));
         if (!Policy.owner(this)) all.addView(text("Kotivahti ei vielä hallitse laitetta: aja setup-device.sh Macilta.", 16));
         LinearLayout.LayoutParams plp = wide
                 ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 44)
@@ -224,7 +224,7 @@ public class HomeActivity extends Activity {
     private View teletextPanel(boolean wide) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        // the classic look: black, the teletext font (Bedstead, CC0), a blue title band, coloured rows
+        // the classic look: black, a teletext-style font (Unscii, CC0), a blue title band, coloured rows
         box.setPadding(dp(14), dp(10), dp(14), dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.BLACK);
@@ -253,7 +253,7 @@ public class HomeActivity extends Activity {
     private TextView tt(String s, int sp, int color) {
         if (teletextFont == null) {
             try {
-                teletextFont = android.graphics.Typeface.createFromAsset(getAssets(), "bedstead.otf");
+                teletextFont = android.graphics.Typeface.createFromAsset(getAssets(), "unscii-16.ttf");
             } catch (Exception e) {
                 teletextFont = android.graphics.Typeface.MONOSPACE;
             }
