@@ -68,6 +68,83 @@ final class Teletext {
         }
     }
 
+    /** a headline of an index page and the page it points to */
+    static final class Headline {
+        final String title;
+        final int page;
+
+        Headline(String title, int page) {
+            this.title = title;
+            this.page = page;
+        }
+    }
+
+    private static final java.util.Map<Integer, java.util.List<Headline>> HEADS = new java.util.HashMap<>();
+    private static final java.util.regex.Pattern POINTS = java.util.regex.Pattern.compile("^(.*?)[\\s.:]*\\b([1-8]\\d\\d)(?:-\\d+)?\\s*$");
+
+    /**
+     * the headlines of an index page (100: the front page) without their page
+     * numbers: a headline may run over lines and ends in the number of its
+     * page; fresh, or the last of this run; empty if neither; off the main thread
+     */
+    static java.util.List<Headline> headlines(Context c, int page) {
+        java.util.List<Headline> out = new java.util.ArrayList<>();
+        try {
+            byte[] b = get(BASE + "pages/" + page + ".json?" + auth(c));
+            if (b != null) {
+                JSONObject p = new JSONObject(new String(b, "UTF-8")).getJSONObject("teletext").getJSONObject("page");
+                org.json.JSONArray subs = p.optJSONArray("subpage");
+                JSONObject sp = subs != null ? subs.optJSONObject(0) : p.optJSONObject("subpage");
+                StringBuilder acc = new StringBuilder();
+                for (String line : lines(sp)) {
+                    String l = line.replaceAll("[\\p{Cntrl}]", " ").trim();
+                    if (l.isEmpty()) {
+                        acc.setLength(0);
+                        continue;
+                    }
+                    java.util.regex.Matcher m = POINTS.matcher(l);
+                    if (m.matches()) {
+                        String t = (acc + " " + m.group(1)).replaceAll("\\s+", " ").replaceAll("[.\\s]+$", "").trim();
+                        int to = Integer.parseInt(m.group(2));
+                        acc.setLength(0);
+                        // the page's own header row and bare number rows are not headlines
+                        if (t.length() >= 8 && to != page && !t.toUpperCase().contains("TEKSTI-TV")) out.add(new Headline(t, to));
+                    } else if (l.length() > 2 && !l.toUpperCase().contains("TEKSTI-TV")) {
+                        acc.append(' ').append(l);
+                    }
+                }
+                if (!out.isEmpty()) HEADS.put(page, out);
+            }
+        } catch (Exception e) {
+            // no network or another shape: the last ones
+        }
+        if (out.isEmpty() && HEADS.containsKey(page)) return HEADS.get(page);
+        return out;
+    }
+
+    /** a subpage's text rows, whichever of Yle's shapes it comes in */
+    private static java.util.List<String> lines(JSONObject sp) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        if (sp == null) return l;
+        org.json.JSONArray content = sp.optJSONArray("content");
+        for (int i = 0; content != null && i < content.length(); i++) {
+            JSONObject ct = content.optJSONObject(i);
+            if (ct == null || !"text".equals(ct.optString("type"))) continue;
+            Object ls = ct.opt("line");
+            org.json.JSONArray arr = ls instanceof org.json.JSONArray ? (org.json.JSONArray) ls : new org.json.JSONArray().put(ls);
+            for (int k = 0; k < arr.length(); k++) {
+                Object o = arr.opt(k);
+                if (o instanceof JSONObject) {
+                    JSONObject jo = (JSONObject) o;
+                    l.add(jo.optString("Text", jo.optString("text", jo.optString("content", ""))));
+                } else if (o instanceof String) {
+                    l.add((String) o);
+                }
+            }
+        }
+        return l;
+    }
+
     /** a subpage's picture, fresh or the one in memory; null if neither; off the main thread */
     static Bitmap picture(Context c, int page, int sub) {
         try {
