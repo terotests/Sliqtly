@@ -29,6 +29,11 @@ public class WeatherActivity extends Activity {
     private static final int GOLD = Color.parseColor("#FFD27A");
 
     private LinearLayout col;
+    private JSONObject last;
+    /** each day's hours from Open-Meteo, by yyyy-MM-dd */
+    private final java.util.Map<String, java.util.List<JSONObject>> byDay = new java.util.HashMap<>();
+    /** the day whose hours are open */
+    private String open;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -61,11 +66,19 @@ public class WeatherActivity extends Activity {
         final android.content.Context app = getApplicationContext();
         new Thread(() -> {
             final WardenFeed.Result r = WardenFeed.fetch(app);
-            if (r.data != null) runOnUiThread(() -> fill(r.data));
+            JSONObject d = r.data != null ? r.data : WardenFeed.cached(app);
+            JSONObject wx = d == null ? null : d.optJSONObject("weather");
+            final java.util.Map<String, java.util.List<JSONObject>> hours = Forecast.hourly(app, wx == null ? "" : wx.optString("place", ""));
+            runOnUiThread(() -> {
+                byDay.clear();
+                byDay.putAll(hours);
+                fill(d);
+            });
         }, "kotivahti-weather").start();
     }
 
     private void fill(JSONObject d) {
+        last = d;
         col.removeAllViews();
         JSONObject wx = d == null ? null : d.optJSONObject("weather");
         if (wx == null || wx.optJSONObject("now") == null) {
@@ -128,11 +141,61 @@ public class WeatherActivity extends Activity {
                 r.addView(mm, new LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.WRAP_CONTENT));
                 double rain = dd.optDouble("rain", 0);
                 r.addView(line(rain > 0 ? "💧" + fmt(rain) + " mm" : "", 15, MUTED), new LinearLayout.LayoutParams(dp(90), ViewGroup.LayoutParams.WRAP_CONTENT));
+                final java.util.List<JSONObject> hs = byDay.get(day);
+                if (hs != null && !hs.isEmpty()) {
+                    final String key = day;
+                    r.addView(line(key.equals(open) ? "▲" : "▼", 16, MUTED));
+                    r.setOnClickListener(v -> {
+                        open = key.equals(open) ? null : key;
+                        fill(last);
+                    });
+                }
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.setMargins(0, dp(6), 0, 0);
                 col.addView(r, lp);
+                if (hs != null) col.addView(keyHours(hs));
+                if (hs != null && day.equals(open)) col.addView(hourRow(hs));
             }
         }
+    }
+
+    /** the hours that matter most, always shown under each day: morning 8, midday 12, afternoon 16 */
+    private View keyHours(java.util.List<JSONObject> hs) {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(dp(12), dp(4), dp(12), 0);
+        for (String want : new String[]{"08:00", "12:00", "16:00"}) {
+            for (JSONObject h : hs) {
+                if (!want.equals(h.optString("time"))) continue;
+                TextView t = line("klo " + Integer.parseInt(want.substring(0, 2)) + "  " + WardenFeed.icon(h.optInt("code", -1)) + " "
+                        + Math.round(h.optDouble("temp")) + "°" + (h.optDouble("rain", 0) >= 30 ? " 💧" + Math.round(h.optDouble("rain")) + "%" : ""), 16, INK);
+                row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            }
+        }
+        return row;
+    }
+
+    /** a day's hours side by side: time, picture, temperature, chance of rain, wind */
+    private View hourRow(java.util.List<JSONObject> hs) {
+        HorizontalScrollView sv = new HorizontalScrollView(this);
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, dp(6), 0, dp(4));
+        for (JSONObject h : hs) {
+            LinearLayout c = card(LinearLayout.VERTICAL);
+            c.setGravity(Gravity.CENTER_HORIZONTAL);
+            c.setBackgroundColor(Color.parseColor("#172638"));
+            c.addView(center(h.optString("time", ""), 15, MUTED));
+            c.addView(center(WardenFeed.icon(h.optInt("code", -1)), 26, INK));
+            TextView t = center(Math.round(h.optDouble("temp")) + "°", 18, INK);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            c.addView(t);
+            c.addView(center("💧" + Math.round(h.optDouble("rain", 0)) + " %", 12, MUTED));
+            c.addView(center(Math.round(h.optDouble("wind", 0)) + " m/s", 12, MUTED));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(68), ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, dp(6), 0);
+            row.addView(c, lp);
+        }
+        sv.addView(row);
+        return sv;
     }
 
     /** the WMO weather code in a few Finnish words */
