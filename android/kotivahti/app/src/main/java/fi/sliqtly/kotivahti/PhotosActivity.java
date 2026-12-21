@@ -8,13 +8,17 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -180,6 +184,8 @@ public class PhotosActivity extends Activity {
 
     // --- one picture big ---
 
+    private boolean controls = true; // tap the photo to hide or show the buttons
+
     private View big() {
         FrameLayout f = new FrameLayout(this);
         f.setBackgroundColor(Color.BLACK);
@@ -188,18 +194,104 @@ public class PhotosActivity extends Activity {
         f.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         load(iv, pics.get(open), Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels), false);
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER);
-        bar.setPadding(dp(12), dp(12), dp(12), dp(12));
-        bar.addView(button("←", CARD, () -> step(-1)), new LinearLayout.LayoutParams(dp(110), dp(72)));
-        bar.addView(button("Ruudukko", CARD, () -> {
-            open = -1;
-            show();
-        }), new LinearLayout.LayoutParams(dp(170), dp(72)));
-        bar.addView(button("🗑", ACCENT, this::askDelete), new LinearLayout.LayoutParams(dp(90), dp(72)));
-        bar.addView(button("→", CARD, () -> step(1)), new LinearLayout.LayoutParams(dp(110), dp(72)));
-        f.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        // swipe to the next or previous picture, tap to hide the buttons
+        final float[] down = new float[1];
+        iv.setOnTouchListener((v, e) -> {
+            if (e.getAction() == MotionEvent.ACTION_DOWN) down[0] = e.getX();
+            if (e.getAction() == MotionEvent.ACTION_UP) {
+                float dx = e.getX() - down[0];
+                if (Math.abs(dx) > dp(60)) step(dx < 0 ? 1 : -1);
+                else { controls = !controls; show(); }
+            }
+            return true;
+        });
+        if (!controls) return f;
+
+        // top: a soft shade with back, the count and delete
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(16), dp(16), dp(16), dp(28));
+        top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.argb(170, 0, 0, 0), Color.TRANSPARENT}));
+        top.addView(round(Icon.GRID, () -> { open = -1; show(); }), new LinearLayout.LayoutParams(dp(64), dp(64)));
+        TextView count = text((open + 1) + " / " + pics.size(), 20);
+        count.setShadowLayer(dp(3), 0, 0, Color.BLACK);
+        top.addView(count, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        top.addView(round(Icon.TRASH, this::askDelete), new LinearLayout.LayoutParams(dp(64), dp(64)));
+        f.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
+        // the arrows: round glass buttons at the middle of each side
+        if (pics.size() > 1) {
+            FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(dp(76), dp(76), Gravity.START | Gravity.CENTER_VERTICAL);
+            l.leftMargin = dp(14);
+            f.addView(round(Icon.LEFT, () -> step(-1)), l);
+            FrameLayout.LayoutParams r = new FrameLayout.LayoutParams(dp(76), dp(76), Gravity.END | Gravity.CENTER_VERTICAL);
+            r.rightMargin = dp(14);
+            f.addView(round(Icon.RIGHT, () -> step(1)), r);
+        }
         return f;
+    }
+
+    private enum Icon { LEFT, RIGHT, GRID, TRASH }
+
+    /** a round see-through button with a drawn white icon */
+    private View round(final Icon icon, final Runnable r) {
+        View b = new View(this) {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override
+            protected void drawableStateChanged() {
+                super.drawableStateChanged();
+                invalidate(); // darker while pressed
+            }
+            @Override
+            protected void onDraw(Canvas c) {
+                float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, s = Math.min(w, h);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(Color.argb(isPressed() ? 150 : 95, 20, 30, 45));
+                c.drawCircle(cx, cy, s / 2 - 1, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(1.5f);
+                p.setColor(Color.argb(140, 255, 255, 255));
+                c.drawCircle(cx, cy, s / 2 - 1.5f, p);
+                p.setColor(Color.WHITE);
+                p.setStrokeWidth(s * 0.075f);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setStrokeJoin(Paint.Join.ROUND);
+                float u = s * 0.14f;
+                Path path = new Path();
+                switch (icon) {
+                    case LEFT:
+                        path.moveTo(cx + u * 0.6f, cy - u * 1.3f); path.lineTo(cx - u * 0.7f, cy); path.lineTo(cx + u * 0.6f, cy + u * 1.3f);
+                        c.drawPath(path, p);
+                        break;
+                    case RIGHT:
+                        path.moveTo(cx - u * 0.6f, cy - u * 1.3f); path.lineTo(cx + u * 0.7f, cy); path.lineTo(cx - u * 0.6f, cy + u * 1.3f);
+                        c.drawPath(path, p);
+                        break;
+                    case GRID:
+                        p.setStrokeWidth(s * 0.045f);
+                        float g = u * 0.55f, sq = u * 0.8f;
+                        for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
+                            float x = cx - g / 2 - sq + i * (sq + g), y = cy - g / 2 - sq + j * (sq + g);
+                            c.drawRoundRect(x, y, x + sq, y + sq, s * 0.03f, s * 0.03f, p);
+                        }
+                        break;
+                    case TRASH:
+                        p.setStrokeWidth(s * 0.05f);
+                        c.drawLine(cx - u * 1.2f, cy - u * 0.9f, cx + u * 1.2f, cy - u * 0.9f, p);
+                        c.drawLine(cx - u * 0.4f, cy - u * 1.25f, cx + u * 0.4f, cy - u * 1.25f, p);
+                        path.moveTo(cx - u * 0.9f, cy - u * 0.6f); path.lineTo(cx - u * 0.7f, cy + u * 1.3f);
+                        path.lineTo(cx + u * 0.7f, cy + u * 1.3f); path.lineTo(cx + u * 0.9f, cy - u * 0.6f);
+                        c.drawPath(path, p);
+                        c.drawLine(cx, cy - u * 0.2f, cx, cy + u * 0.9f, p);
+                        break;
+                }
+            }
+        };
+        b.setClickable(true);
+        b.setOnClickListener(v -> r.run());
+        b.setContentDescription(icon.name());
+        return b;
     }
 
     private void step(int d) {
