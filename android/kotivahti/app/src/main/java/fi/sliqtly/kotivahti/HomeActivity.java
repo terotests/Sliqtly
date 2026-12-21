@@ -139,7 +139,7 @@ public class HomeActivity extends Activity {
         // standing with Teksti-TV: clock and weather left, today and tomorrow right, Teksti-TV under them
         panelSplit = tt && !wide;
         int ttH = panelSplit ? 64 + TT_MAX * 32 : 0;
-        int panelH = wide ? h - 40 : panelSplit ? 230 : panelBig ? Math.min(360, h * 36 / 100) : 190;
+        int panelH = wide ? h - 40 : panelSplit ? 210 : panelBig ? Math.min(360, h * 36 / 100) : 190;
         int tilesW = wide ? w * 56 / 100 - 24 : w - 32;
         int tilesH = wide ? h - 40 : h - panelH - ttH - 56;
         int per = layoutTiles(count, tilesW, tilesH); // tileDp before the tiles are made
@@ -214,7 +214,7 @@ public class HomeActivity extends Activity {
 
     // --- Teksti-TV under the Warden panel: the front page's headlines ---
 
-    private static final int TT_MAX = 8;
+    private static final int TT_MAX = 6;
     private LinearLayout ttImg; // the headline list; null when not on screen
 
     private View teletextPanel(boolean wide) {
@@ -648,12 +648,15 @@ public class HomeActivity extends Activity {
         ImageView iv = new ImageView(this);
         iv.setImageDrawable(icon);
         iv.setElevation(dp(4)); // the icon floats a little over the face
-        int side = tileDp * 52 / 100;
+        // small tiles: a smaller icon, so a two-line label still fits whole
+        boolean small = tileDp < 135;
+        int side = tileDp * (small ? 42 : 52) / 100;
         t.addView(iv, new LinearLayout.LayoutParams(dp(side), dp(side)));
-        TextView tv = text(label, tileDp >= 180 ? 20 : tileDp >= 150 ? 17 : 15);
+        TextView tv = text(label, tileDp >= 180 ? 20 : tileDp >= 150 ? 17 : small ? 13 : 15);
         tv.setMaxLines(2);
+        tv.setLineSpacing(0, 0.92f);
         tv.setShadowLayer(dp(3), 0, dp(1), Color.parseColor("#80000000"));
-        tv.setPadding(0, dp(8), 0, 0);
+        tv.setPadding(0, dp(small ? 4 : 8), 0, 0);
         t.addView(tv);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(tileDp), dp(tileDp));
         lp.setMargins(dp(10), dp(10), dp(10), dp(14));

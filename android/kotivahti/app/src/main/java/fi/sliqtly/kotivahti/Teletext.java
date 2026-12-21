@@ -80,6 +80,10 @@ final class Teletext {
     }
 
     private static final java.util.Map<Integer, java.util.List<Headline>> HEADS = new java.util.HashMap<>();
+    /** Yle's front page puts the number first: "108 Headline" */
+    private static final java.util.regex.Pattern LEADS = java.util.regex.Pattern.compile("^([1-8]\\d\\d)\\s+(\\D.*)$");
+    /** a row with more numbers is the index at the bottom, not a headline */
+    private static final java.util.regex.Pattern MORE = java.util.regex.Pattern.compile("(^|\\s)[1-8]\\d\\d\\s+\\p{Lu}{2}");
     private static final java.util.regex.Pattern POINTS = java.util.regex.Pattern.compile("^(.*?)[\\s.:]*\\b([1-8]\\d\\d)(?:-\\d+)?\\s*$");
 
     /**
@@ -96,10 +100,20 @@ final class Teletext {
                 org.json.JSONArray subs = p.optJSONArray("subpage");
                 JSONObject sp = subs != null ? subs.optJSONObject(0) : p.optJSONObject("subpage");
                 StringBuilder acc = new StringBuilder();
+                boolean leads = false;
                 for (String line : lines(sp)) {
                     String l = line.replaceAll("[\\p{Cntrl}]", " ").trim();
                     if (l.isEmpty()) {
                         acc.setLength(0);
+                        continue;
+                    }
+                    java.util.regex.Matcher f = LEADS.matcher(l);
+                    if (f.matches()) {
+                        leads = true;
+                        acc.setLength(0);
+                        String t = f.group(2).replaceAll("\\s+", " ").trim();
+                        int to = Integer.parseInt(f.group(1));
+                        if (t.length() >= 8 && to != page && !MORE.matcher(t).find()) out.add(new Headline(t, to));
                         continue;
                     }
                     java.util.regex.Matcher m = POINTS.matcher(l);
@@ -108,7 +122,7 @@ final class Teletext {
                         int to = Integer.parseInt(m.group(2));
                         acc.setLength(0);
                         // the page's own header row and bare number rows are not headlines
-                        if (t.length() >= 8 && to != page && !t.toUpperCase().contains("TEKSTI-TV")) out.add(new Headline(t, to));
+                        if (!leads && t.length() >= 8 && to != page && !t.toUpperCase().contains("TEKSTI-TV")) out.add(new Headline(t, to));
                     } else if (l.length() > 2 && !l.toUpperCase().contains("TEKSTI-TV")) {
                         acc.append(' ').append(l);
                     }
