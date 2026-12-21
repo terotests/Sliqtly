@@ -65,6 +65,14 @@ public class HomeActivity extends Activity {
         }
     };
 
+    private final BroadcastReceiver attached = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (Parent.active(HomeActivity.this) || !Photos.canReadDrives() || !Photos.storageAttached(c)) return;
+            startActivity(new Intent(HomeActivity.this, PhotosActivity.class));
+        }
+    };
+
     private final BroadcastReceiver mounted = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
@@ -80,6 +88,8 @@ public class HomeActivity extends Activity {
         IntentFilter usb = new IntentFilter(Intent.ACTION_MEDIA_MOUNTED);
         usb.addDataScheme("file");
         registerReceiver(mounted, usb);
+        // USB drives mount "not visible to apps" and send no MEDIA_MOUNTED: the plug-in itself opens the photos
+        registerReceiver(attached, new IntentFilter(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED));
         show();
         handler.post(feed);
         handler.post(clock);
@@ -90,6 +100,7 @@ public class HomeActivity extends Activity {
         super.onPause();
         unregisterReceiver(changed);
         unregisterReceiver(mounted);
+        unregisterReceiver(attached);
         handler.removeCallbacks(feed);
         handler.removeCallbacks(clock);
     }

@@ -54,7 +54,34 @@ final class Photos {
             File d = v.getDirectory();
             if (d != null) out.add(d);
         }
+        // a USB drive is mounted "not visible to apps": it is left out of getStorageVolumes()
+        // and lives only under /mnt/media_rw, which the external_storage group may read
+        File[] raw = new File(MEDIA_RW).listFiles();
+        if (raw != null) for (File r : raw) {
+            boolean seen = false;
+            for (File d : out) if (d.getName().equals(r.getName())) seen = true;
+            if (!seen && r.isDirectory() && r.listFiles() != null) out.add(r);
+        }
         return out;
+    }
+
+    static final String MEDIA_RW = "/mnt/media_rw";
+
+    /** a USB mass-storage device is plugged in (it may still be checked and mounted) */
+    static boolean storageAttached(Context c) {
+        android.hardware.usb.UsbManager um = c.getSystemService(android.hardware.usb.UsbManager.class);
+        if (um == null) return false;
+        for (android.hardware.usb.UsbDevice u : um.getDeviceList().values())
+            for (int i = 0; i < u.getInterfaceCount(); i++)
+                if (u.getInterface(i).getInterfaceClass() == 8) return true;
+        return false;
+    }
+
+    /** changes when a drive comes or goes */
+    static String signature(Context c) {
+        StringBuilder b = new StringBuilder(storageAttached(c) ? "u" : "-");
+        for (File d : drives(c)) b.append('|').append(d.getPath());
+        return b.toString();
     }
 
     /** a camera that reports its card write-protected mounts read-only: reading is all we need */
@@ -105,6 +132,11 @@ final class Photos {
             }
             b.append("\n");
         }
+        b.append("\n").append(MEDIA_RW).append(": ");
+        File[] raw = new File(MEDIA_RW).listFiles();
+        if (raw == null) b.append("ei lukuoikeutta");
+        else for (File r : raw) b.append(r.getName()).append(r.listFiles() != null ? " (luettava) " : " (ei luettava) ");
+        b.append("\nLuettavat asemat: ").append(drives(c).size()).append("\n");
         return b.toString();
     }
 

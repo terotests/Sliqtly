@@ -69,6 +69,20 @@ public class PhotosActivity extends Activity {
         setContentView(root);
     }
 
+    /** USB drives are not announced to apps, so look every 2 s while this screen is open */
+    private String lastDrives = "";
+    private final Runnable poll = new Runnable() {
+        public void run() {
+            String now = Photos.signature(PhotosActivity.this);
+            if (!now.equals(lastDrives)) {
+                lastDrives = now;
+                show();
+                offer();
+            }
+            main.postDelayed(this, 2000);
+        }
+    };
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -77,14 +91,17 @@ public class PhotosActivity extends Activity {
         f.addAction(Intent.ACTION_MEDIA_REMOVED);
         f.addDataScheme("file");
         registerReceiver(mounted, f);
+        lastDrives = Photos.signature(this);
         show();
         offer();
+        main.postDelayed(poll, 2000);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         unregisterReceiver(mounted);
+        main.removeCallbacks(poll);
     }
 
     @Override
@@ -124,6 +141,9 @@ public class PhotosActivity extends Activity {
             top.addView(button("📷 Tuo kamerasta", GREEN, this::offerAlways), new LinearLayout.LayoutParams(dp(250), dp(64)));
         }
         col.addView(top);
+        if (Photos.storageAttached(this) && Photos.drives(this).isEmpty()) {
+            col.addView(text("Kamera löytyi, avataan…", 22));
+        }
         String problem = Photos.problem(this);
         if (problem != null && Photos.drives(this).isEmpty()) {
             col.addView(text("Kamera on kiinni, mutta tabletti ei saa sitä auki (" + problem + ").", 22));
