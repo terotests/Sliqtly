@@ -21,9 +21,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** One photo big. Swipe or the arrows for the next; "Kartalla" shows where it was taken. */
+/**
+ * One photo big. Swipe or the arrows for the next; "Kartalla" shows where it
+ * was taken. The slideshow ("▶") changes the photo every few seconds and
+ * starts again from the first after the last; the screen stays on meanwhile.
+ */
 public class PhotoActivity extends Activity {
-    public static final String IDS = "ids", AT = "at";
+    public static final String IDS = "ids", AT = "at", PLAY = "play";
+    private static final long SLIDE_MS = 5000;
     private static final int INK = Color.parseColor("#FFF8EF");
     private static final int BUTTON = Color.parseColor("#CC2E86AB");
 
@@ -33,6 +38,15 @@ public class PhotoActivity extends Activity {
     private ImageView image;
     private TextView caption, mapButton, prev, next;
     private GestureDetector swipe;
+    private TextView playButton;
+    private boolean playing;
+    private final android.os.Handler timer = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable tick = () -> {
+        if (!playing) return;
+        at = (at + 1) % photos.size();
+        show();
+        schedule();
+    };
 
     @Override
     protected void onCreate(Bundle b) {
@@ -63,6 +77,8 @@ public class PhotoActivity extends Activity {
         top.addView(caption, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         mapButton = pill("Kartalla", v -> showOnMap());
         top.addView(mapButton);
+        playButton = pill("▶ Kuvashow", v -> setPlaying(!playing));
+        if (photos.size() > 1) top.addView(playButton);
         top.addView(pill("Sulje", v -> finish()));
         root.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
@@ -91,19 +107,53 @@ public class PhotoActivity extends Activity {
         image.setOnTouchListener((v, e) -> swipe.onTouchEvent(e));
         setContentView(root);
         show();
+        if (b != null) setPlaying(b.getBoolean(PLAY, false));
+        else setPlaying(getIntent().getBooleanExtra(PLAY, false));
+    }
+
+    private void setPlaying(boolean on) {
+        playing = on && photos.size() > 1;
+        playButton.setText(playing ? "⏸ Tauko" : "▶ Kuvashow");
+        if (playing) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (photos.size() > 1) {
+            prev.setVisibility(playing || at == 0 ? View.INVISIBLE : View.VISIBLE);
+            next.setVisibility(playing || at == photos.size() - 1 ? View.INVISIBLE : View.VISIBLE);
+        }
+        schedule();
+    }
+
+    private void schedule() {
+        timer.removeCallbacks(tick);
+        if (playing) timer.postDelayed(tick, SLIDE_MS);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        timer.removeCallbacks(tick);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (playButton != null) schedule();
     }
 
     @Override
     protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
         b.putInt(AT, at);
+        b.putBoolean(PLAY, playing);
     }
 
     private void go(int d) {
         int n = at + d;
+        if (playing) n = (n + photos.size()) % photos.size();
         if (n < 0 || n >= photos.size()) return;
         at = n;
         show();
+        schedule();
     }
 
     private void show() {
@@ -115,10 +165,10 @@ public class PhotoActivity extends Activity {
         }
         caption.setText(p.day() + where + (photos.size() > 1 ? "   (" + (at + 1) + "/" + photos.size() + ")" : ""));
         mapButton.setVisibility(p.placed() ? View.VISIBLE : View.GONE);
-        prev.setVisibility(at > 0 ? View.VISIBLE : View.INVISIBLE);
-        next.setVisibility(at < photos.size() - 1 ? View.VISIBLE : View.INVISIBLE);
+        prev.setVisibility(!playing && at > 0 ? View.VISIBLE : View.INVISIBLE);
+        next.setVisibility(!playing && at < photos.size() - 1 ? View.VISIBLE : View.INVISIBLE);
         // the small picture at once, the big one when it is read
-        image.setImageBitmap(Pictures.thumb(p.thumb, null));
+        if (!playing || shown < 0) image.setImageBitmap(Pictures.thumb(p.thumb, null));
         final int want = at;
         shown = -1;
         final int max = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
@@ -127,6 +177,10 @@ public class PhotoActivity extends Activity {
             runOnUiThread(() -> {
                 if (want == at && big != null && !isFinishing()) {
                     image.setImageBitmap(big);
+                    if (playing) {
+                        image.setAlpha(0.3f);
+                        image.animate().alpha(1f).setDuration(400).start();
+                    }
                     shown = want;
                 }
             });

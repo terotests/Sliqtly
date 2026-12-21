@@ -3,7 +3,8 @@
 Photos chosen on the Mac, shown on the kids' tablets on an offline map of
 Finland and Sweden (zoom with two fingers, + / − / ⌂), or as a grid of all
 photos. Tapping a bubble zooms in or opens the photos taken there; a photo
-opens big and swipes to the next.
+opens big and swipes to the next. "▶ Kuvashow" shows all photos in a random
+order, 5 seconds each, round and round (the screen stays on).
 
 The photos never go to GitHub or any server: they go from the Mac's photo
 folder straight to the tablet over USB (adb), into the app's own folder
