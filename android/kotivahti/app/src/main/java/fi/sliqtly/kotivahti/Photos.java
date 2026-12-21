@@ -73,6 +73,41 @@ final class Photos {
         return null;
     }
 
+    /** plain-text USB report for the parent: what is plugged in and what Android made of it */
+    static String usbStatus(Context c) {
+        StringBuilder b = new StringBuilder();
+        b.append("Lupa lukea asemia: ").append(canReadDrives() ? "kyllä" : "EI (aja setup-device.sh photos)").append("\n");
+        b.append("USB-isäntä: ").append(c.getPackageManager().hasSystemFeature("android.hardware.usb.host") ? "kyllä" : "ei").append("\n\n");
+        android.hardware.usb.UsbManager um = c.getSystemService(android.hardware.usb.UsbManager.class);
+        java.util.Map<String, android.hardware.usb.UsbDevice> devs = um == null ? null : um.getDeviceList();
+        b.append("USB-laitteet: ").append(devs == null ? 0 : devs.size()).append("\n");
+        if (devs != null) for (android.hardware.usb.UsbDevice u : devs.values()) {
+            b.append("• ").append(u.getManufacturerName()).append(" ").append(u.getProductName())
+                    .append(String.format(" (%04x:%04x)", u.getVendorId(), u.getProductId()));
+            for (int i = 0; i < u.getInterfaceCount(); i++) {
+                android.hardware.usb.UsbInterface f = u.getInterface(i);
+                int cl = f.getInterfaceClass();
+                b.append(i == 0 ? " luokka " : ", ").append(cl == 8 ? "massamuisti" : cl == 14 ? "webkamera" : cl == 6 ? "kamera (PTP)" : String.valueOf(cl));
+            }
+            b.append("\n");
+        }
+        b.append("\nAsemat:\n");
+        StorageManager sm = c.getSystemService(StorageManager.class);
+        for (StorageVolume v : sm.getStorageVolumes()) {
+            if (v.isPrimary()) continue;
+            File dir = v.getDirectory();
+            b.append("• ").append(v.getDescription(c)).append(": ").append(v.getState());
+            if (dir != null && readable(v.getState())) {
+                List<File> pics = new ArrayList<>();
+                collect(c, dir, 0, pics);
+                File[] top = dir.listFiles();
+                b.append(", kansioita ").append(top == null ? "?" : String.valueOf(top.length)).append(", uusia kuvia ").append(pics.size());
+            }
+            b.append("\n");
+        }
+        return b.toString();
+    }
+
     /** pictures on the drives that the device does not have yet */
     static List<File> newOnDrives(Context c) {
         List<File> out = new ArrayList<>();
