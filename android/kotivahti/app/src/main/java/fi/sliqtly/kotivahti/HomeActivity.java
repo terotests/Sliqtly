@@ -142,7 +142,7 @@ public class HomeActivity extends Activity {
         int ttH = panelSplit ? 64 + TT_MAX * 32 : 0;
         int panelH = wide ? h - 40 : panelSplit ? 250 : panelBig ? Math.min(360, h * 36 / 100) : 190;
         int tilesW = wide ? w * 56 / 100 - 24 : w - 32;
-        int tilesH = wide ? h - 40 : h - panelH - ttH - 56 - (panelSplit ? 44 : 0) + (panelSplit ? 30 : 0); // measured on the tablet: +80 clipped the third row
+        int tilesH = wide ? h - 40 : h - panelH - ttH - 56 - (panelSplit ? 44 : 0) + (panelSplit ? 30 - GAP : 0); // measured on the tablet: +80 clipped the third row
         int per = layoutTiles(count, tilesW, tilesH); // tileDp before the tiles are made
         if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
         tiles.add(photosTile());
@@ -211,6 +211,7 @@ public class HomeActivity extends Activity {
                 ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 56)
                 : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
         // standing with Teksti-TV: the apps on top, then clock and calendar, Teksti-TV at the bottom
+        if (panelSplit) glp.setMargins(0, 0, 0, dp(GAP)); // room between the apps and the clock
         if (panelSplit) all.addView(grid, Policy.owner(this) ? 0 : 1, glp);
         else all.addView(grid, glp);
         return all;
@@ -219,6 +220,7 @@ public class HomeActivity extends Activity {
     // --- Teksti-TV under the Warden panel: the front page's headlines ---
 
     private static final int TT_MAX = 6;
+    private static final int GAP = 28; // dp between the apps and the clock panel
     private LinearLayout ttImg; // the headline list; null when not on screen
 
     private View teletextPanel(boolean wide) {
