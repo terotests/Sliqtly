@@ -50,11 +50,27 @@ final class Photos {
         List<File> out = new ArrayList<>();
         StorageManager sm = c.getSystemService(StorageManager.class);
         for (StorageVolume v : sm.getStorageVolumes()) {
-            if (v.isPrimary() || !Environment.MEDIA_MOUNTED.equals(v.getState())) continue;
+            if (v.isPrimary() || !readable(v.getState())) continue;
             File d = v.getDirectory();
             if (d != null) out.add(d);
         }
         return out;
+    }
+
+    /** a camera that reports its card write-protected mounts read-only: reading is all we need */
+    static boolean readable(String state) {
+        return Environment.MEDIA_MOUNTED.equals(state) || Environment.MEDIA_MOUNTED_READ_ONLY.equals(state);
+    }
+
+    /** a plugged-in drive Android could not open (e.g. "unmountable"), or null */
+    static String problem(Context c) {
+        StorageManager sm = c.getSystemService(StorageManager.class);
+        for (StorageVolume v : sm.getStorageVolumes()) {
+            if (v.isPrimary() || readable(v.getState())) continue;
+            if (Environment.MEDIA_REMOVED.equals(v.getState()) || Environment.MEDIA_UNKNOWN.equals(v.getState())) continue;
+            return v.getState();
+        }
+        return null;
     }
 
     /** pictures on the drives that the device does not have yet */

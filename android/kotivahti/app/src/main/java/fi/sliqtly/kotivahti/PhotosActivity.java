@@ -58,7 +58,7 @@ public class PhotosActivity extends Activity {
     private final BroadcastReceiver mounted = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
-            main.postDelayed(PhotosActivity.this::offer, 1500); // the drive needs a moment to show its files
+            main.postDelayed(() -> { show(); offer(); }, 1500); // the drive needs a moment to show its files
         }
     };
 
@@ -73,6 +73,8 @@ public class PhotosActivity extends Activity {
     protected void onResume() {
         super.onResume();
         IntentFilter f = new IntentFilter(Intent.ACTION_MEDIA_MOUNTED);
+        f.addAction(Intent.ACTION_MEDIA_UNMOUNTABLE); // shows why a camera does not open
+        f.addAction(Intent.ACTION_MEDIA_REMOVED);
         f.addDataScheme("file");
         registerReceiver(mounted, f);
         show();
@@ -122,6 +124,10 @@ public class PhotosActivity extends Activity {
             top.addView(button("📷 Tuo kamerasta", GREEN, this::offerAlways), new LinearLayout.LayoutParams(dp(250), dp(64)));
         }
         col.addView(top);
+        String problem = Photos.problem(this);
+        if (problem != null && Photos.drives(this).isEmpty()) {
+            col.addView(text("Kamera on kiinni, mutta tabletti ei saa sitä auki (" + problem + ").", 22));
+        }
         if (pics.isEmpty()) {
             col.addView(text("Ei vielä kuvia. Kytke kamera tablettiin johdolla, niin kuvat tulevat tänne.", 22));
         }
