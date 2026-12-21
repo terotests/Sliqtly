@@ -145,11 +145,24 @@ public class AlbumActivity extends Activity {
     }
 
     private void open(List<Album.Photo> photos, int at) {
+        open(photos, at, false);
+    }
+
+    private void open(List<Album.Photo> photos, int at, boolean play) {
         ArrayList<String> ids = new ArrayList<>();
         for (Album.Photo p : photos) ids.add(p.id);
         startActivity(new Intent(this, PhotoActivity.class)
                 .putStringArrayListExtra(PhotoActivity.IDS, ids)
-                .putExtra(PhotoActivity.AT, at));
+                .putExtra(PhotoActivity.AT, at)
+                .putExtra(PhotoActivity.PLAY, play));
+    }
+
+    /** all photos in a random order, a few seconds each */
+    private void slideshow() {
+        if (album.photos.isEmpty()) return;
+        List<Album.Photo> mixed = new ArrayList<>(album.photos);
+        java.util.Collections.shuffle(mixed);
+        open(mixed, 0, true);
     }
 
     private void setGrid(boolean on) {
@@ -173,13 +186,18 @@ public class AlbumActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackgroundColor(BAR);
         bar.setPadding(dp(16), 0, dp(8), 0);
-        title = text("Kuva-albumi", 22);
+        title = text("Kuva-albumi", 20);
         title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         mapButton = button("Kartta", () -> setGrid(false));
-        gridButton = button("Kaikki kuvat", () -> setGrid(true));
+        gridButton = button("Kaikki", () -> setGrid(true));
         bar.addView(mapButton);
         bar.addView(gridButton);
+        TextView show = button("▶ Kuvashow", this::slideshow);
+        show.setBackground(rounded(Color.parseColor("#3C9D5D")));
+        bar.addView(show);
         setGridButtons();
         return bar;
     }
