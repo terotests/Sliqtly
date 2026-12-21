@@ -379,13 +379,11 @@ public class PhotosActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(16), dp(20), dp(16), dp(8));
         top.addView(button("Peruuta", Color.TRANSPARENT, () -> { picking = null; show(); }), new LinearLayout.LayoutParams(dp(150), dp(64)));
-        final TextView title = text("", 24);
-        top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1)); // the green button already tells the count
         final Button go = button("", GREEN, this::bringChosen);
         top.addView(go, new LinearLayout.LayoutParams(dp(230), dp(64)));
         col.addView(top);
         final Runnable count = () -> {
-            title.setText("Kamerasta: valittu " + chosen.size());
             go.setText("Tuo " + chosen.size() + (chosen.size() == 1 ? " kuva" : " kuvaa"));
             go.setEnabled(!chosen.isEmpty());
             go.setAlpha(chosen.isEmpty() ? 0.4f : 1f);
