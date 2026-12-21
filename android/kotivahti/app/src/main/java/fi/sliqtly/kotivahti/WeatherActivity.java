@@ -34,6 +34,8 @@ public class WeatherActivity extends Activity {
     private final java.util.Map<String, java.util.List<JSONObject>> byDay = new java.util.HashMap<>();
     /** the day whose hours are open */
     private String open;
+    /** whether the hour-by-hour forecast has been asked for (its answer may be empty) */
+    private boolean asked;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -72,6 +74,7 @@ public class WeatherActivity extends Activity {
             runOnUiThread(() -> {
                 byDay.clear();
                 byDay.putAll(hours);
+                asked = true;
                 fill(d);
             });
         }, "kotivahti-weather").start();
@@ -100,6 +103,10 @@ public class WeatherActivity extends Activity {
         // the coming hours, side by side, to the end of tomorrow
         JSONArray hours = coming();
         if (hours.length() == 0 && wx.optJSONArray("hours") != null) hours = wx.optJSONArray("hours");
+        if (hours.length() == 0 && !asked) {
+            col.addView(head("Seuraavat tunnit"));
+            col.addView(line("Haetaan…", 16, MUTED));
+        }
         if (hours.length() > 0) {
             col.addView(head("Seuraavat tunnit"));
             HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -158,6 +165,7 @@ public class WeatherActivity extends Activity {
                 if (hs != null && day.equals(open)) col.addView(hourRow(hs));
             }
         }
+        credit();
     }
 
     /** from this hour to the end of tomorrow, from the hourly forecast (midnight in gold) */
@@ -194,6 +202,13 @@ public class WeatherActivity extends Activity {
             }
         }
         return row;
+    }
+
+    /** Open-Meteo's data is CC BY 4.0: name it under the forecast */
+    private void credit() {
+        TextView c = line("Säätiedot: Open-Meteo.com", 13, MUTED);
+        c.setPadding(0, dp(16), 0, 0);
+        col.addView(c);
     }
 
     /** a day's hours side by side: time, picture, temperature, chance of rain, wind */

@@ -142,7 +142,7 @@ public class HomeActivity extends Activity {
         int ttH = panelSplit ? 64 + TT_MAX * 32 : 0;
         int panelH = wide ? h - 40 : panelSplit ? 250 : panelBig ? Math.min(360, h * 36 / 100) : 190;
         int tilesW = wide ? w * 56 / 100 - 24 : w - 32;
-        int tilesH = wide ? h - 40 : h - panelH - ttH - 56 - (panelSplit ? 44 : 0);
+        int tilesH = wide ? h - 40 : h - panelH - ttH - 56 - (panelSplit ? 44 : 0) + (panelSplit ? 80 : 0); // measured on the tablet: ~130 dp was left over
         int per = layoutTiles(count, tilesW, tilesH); // tileDp before the tiles are made
         if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
         tiles.add(photosTile());
@@ -224,25 +224,47 @@ public class HomeActivity extends Activity {
     private View teletextPanel(boolean wide) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(18), dp(12), dp(18), dp(10));
+        // the classic look: black, the teletext font (Bedstead, CC0), a blue title band, coloured rows
+        box.setPadding(dp(14), dp(10), dp(14), dp(8));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#0B1420"));
-        bg.setCornerRadius(dp(24));
-        bg.setStroke(dp(1), Color.parseColor("#3E5C7C"));
+        bg.setColor(Color.BLACK);
+        bg.setCornerRadius(dp(6));
         box.setBackground(bg);
         box.setElevation(dp(8));
-        TextView head = left("Teksti-TV", 17, "#FFD27A");
-        head.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        box.addView(head);
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        TextView head = tt(String.format(java.util.Locale.ROOT, "100 YLE TEKSTI-TV  %02d:%02d",
+                now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE)), 15, Color.WHITE);
+        head.setBackgroundColor(Color.parseColor("#0000C8"));
+        head.setPadding(dp(8), dp(3), dp(8), dp(3));
+        box.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         ttImg = new LinearLayout(this);
         ttImg.setOrientation(LinearLayout.VERTICAL);
         box.addView(ttImg);
-        TextView src = text(Teletext.SOURCE, 12);
+        TextView src = tt(Teletext.SOURCE, 11, Color.parseColor("#00C8C8"));
         src.setGravity(Gravity.END);
-        src.setTextColor(Color.parseColor("#8FA3B8"));
         box.addView(src, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         ttShow(false);
         return box;
+    }
+
+    private static android.graphics.Typeface teletextFont;
+
+    /** a row in the teletext font */
+    private TextView tt(String s, int sp, int color) {
+        if (teletextFont == null) {
+            try {
+                teletextFont = android.graphics.Typeface.createFromAsset(getAssets(), "bedstead.otf");
+            } catch (Exception e) {
+                teletextFont = android.graphics.Typeface.MONOSPACE;
+            }
+        }
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setTypeface(teletextFont);
+        t.setGravity(Gravity.START);
+        return t;
     }
 
     /** the front page's headlines, without page numbers; a tap opens the news on the whole screen */
@@ -251,7 +273,7 @@ public class HomeActivity extends Activity {
         ttImg.removeAllViews();
         if (hs == null || hs.isEmpty()) {
             // not fetched yet, or the page had no headlines to read: the page itself opens
-            TextView t = left(ttTried ? "Avaa Teksti-TV ›" : "Haetaan…", 17, ttTried ? "#8FC1FF" : "#8FA3B8");
+            TextView t = tt(ttTried ? "Avaa Teksti-TV >" : "Haetaan...", 16, ttTried ? Color.CYAN : Color.WHITE);
             t.setPadding(0, dp(6), 0, dp(6));
             t.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -263,7 +285,8 @@ public class HomeActivity extends Activity {
         }
         for (int i = 0; i < Math.min(TT_MAX, hs.size()); i++) {
             final Teletext.Headline h = hs.get(i);
-            TextView t = left("• " + h.title, 17, null);
+            // rows in teletext colours: yellow, white, cyan in turn
+            TextView t = tt(h.title, 16, new int[]{Color.YELLOW, Color.WHITE, Color.CYAN}[i % 3]);
             t.setMaxLines(1);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setPadding(0, dp(5), 0, dp(5));
@@ -668,7 +691,15 @@ public class HomeActivity extends Activity {
         tv.setLineSpacing(0, 0.92f);
         tv.setShadowLayer(dp(3), 0, dp(1), Color.parseColor("#80000000"));
         tv.setPadding(0, dp(small ? 4 : 8), 0, 0);
-        t.addView(tv);
+        // one long word (RangerGames) shrinks to fit on one line instead of breaking in two
+        if (!label.trim().contains(" ")) {
+            tv.setMaxLines(1);
+            int sz = tileDp >= 180 ? 20 : tileDp >= 150 ? 17 : small ? 13 : 15;
+            tv.setAutoSizeTextTypeUniformWithConfiguration(9, sz, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            t.addView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            t.addView(tv);
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(tileDp), dp(tileDp));
         lp.setMargins(dp(10), dp(10), dp(10), dp(14));
         t.setLayoutParams(lp);
