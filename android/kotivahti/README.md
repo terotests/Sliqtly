@@ -26,6 +26,7 @@ Link or Samsung Kids. Kotivahti is the device's **Device Owner**:
   events (100 etusivu, 102, 130, 201); a tap opens it on the whole screen with any page
   and its subpages. Needs the family's own free Yle API keys (developer.yle.fi), set in
   parent mode ("Teksti-TV-avain") or with `setup-device.sh yle ID KEY`; kept only on the device.
+  The home panel uses the Unscii-16 font (Viznut, CC0; `assets/unscii-16.ttf`); Bedstead drew capital Ä and Ö like small letters.
   Yle's terms: pictures only in memory (never stored), Yle named as the source, keys used within a week.
 - **Kalenteri** (tap the panel, `WeekActivity`): a month grid paged ‹ › up to 11
   months back and ahead, a dot per entry; below it the chosen day and the month's

@@ -106,7 +106,8 @@ public class HomeActivity extends Activity {
         panel = null;
         ttImg = null;
         root.addView(parent ? parentView() : kioskView());
-        root.addView(corner(), new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.TOP | Gravity.END));
+        int cs = !parent && panelSplit ? 44 : 96;
+        root.addView(corner(), new FrameLayout.LayoutParams(dp(cs), dp(cs), Gravity.TOP | Gravity.END));
         if (!Pin.isSet(this) && !asking) askNewPin(false);
     }
 
@@ -136,9 +137,12 @@ public class HomeActivity extends Activity {
         // until Warden is linked the panel holds only the clock
         panelBig = WardenFeed.paired(this);
         boolean tt = Teletext.ready(this);
-        int panelH = wide ? h - 40 : panelBig || tt ? Math.min(tt ? 400 : 360, h * (tt ? 40 : 36) / 100) : 190;
+        // standing with Teksti-TV: clock and weather left, today and tomorrow right, Teksti-TV under them
+        panelSplit = tt && !wide;
+        int ttH = panelSplit ? 64 + TT_MAX * 32 : 0;
+        int panelH = wide ? h - 40 : panelSplit ? 250 : panelBig ? Math.min(360, h * 36 / 100) : 190;
         int tilesW = wide ? w * 56 / 100 - 24 : w - 32;
-        int tilesH = wide ? h - 40 : h - panelH - 56;
+        int tilesH = wide ? h - 40 : h - panelH - ttH - 56 - (panelSplit ? 44 : 0) + (panelSplit ? 30 - GAP : 0); // measured on the tablet: +80 clipped the third row
         int per = layoutTiles(count, tilesW, tilesH); // tileDp before the tiles are made
         if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
         tiles.add(photosTile());
@@ -182,111 +186,137 @@ public class HomeActivity extends Activity {
 
         LinearLayout all = new LinearLayout(this);
         all.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        all.setPadding(dp(16), dp(20), dp(16), dp(16));
+        // the apps on top: room above them for the parent's corner, so it covers no app
+        all.setPadding(dp(16), dp(panelSplit ? 40 : 20), dp(16), dp(16));
         if (!Policy.owner(this)) all.addView(text("Kotivahti ei vielä hallitse laitetta: aja setup-device.sh Macilta.", 16));
         LinearLayout.LayoutParams plp = wide
                 ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 44)
                 : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(panelH));
         plp.setMargins(dp(8), dp(8), dp(8), dp(12));
         if (tt) {
-            // Teksti-TV beside the events: right of them standing, under them lying
+            // Teksti-TV under the panel
             LinearLayout pair = new LinearLayout(this);
-            pair.setOrientation(wide ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            pair.setOrientation(LinearLayout.VERTICAL);
             pair.addView(panel, wide
                     ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1)
-                    : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 52));
-            View t = teletextPanel(wide);
-            LinearLayout.LayoutParams tlp = wide
-                    ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                    : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 48);
-            if (wide) tlp.setMargins(0, dp(12), 0, 0);
-            else tlp.setMargins(dp(12), 0, 0, 0);
-            pair.addView(t, tlp);
-            all.addView(pair, plp);
+                    : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(panelH)));
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.setMargins(0, dp(12), 0, 0);
+            pair.addView(teletextPanel(true), tlp);
+            all.addView(pair, wide ? plp : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
             all.addView(panel, plp);
         }
-        all.addView(grid, wide
+        LinearLayout.LayoutParams glp = wide
                 ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 56)
-                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
+        // standing with Teksti-TV: the apps on top, then clock and calendar, Teksti-TV at the bottom
+        if (panelSplit) glp.setMargins(0, 0, 0, dp(GAP)); // room between the apps and the clock
+        if (panelSplit) all.addView(grid, Policy.owner(this) ? 0 : 1, glp);
+        else all.addView(grid, glp);
         return all;
     }
 
-    // --- Teksti-TV beside the Warden panel ---
+    // --- Teksti-TV under the Warden panel: the front page's headlines ---
 
-    private ImageView ttImg;
-    private int ttPage = 100;
-    private LinearLayout ttChips;
+    private static final int TT_MAX = 6;
+    private static final int GAP = 28; // dp between the apps and the clock panel
+    private LinearLayout ttImg; // the headline list; null when not on screen
 
     private View teletextPanel(boolean wide) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(10), dp(10), dp(10), dp(10));
+        // the classic look: black, a teletext-style font (Unscii, CC0), a blue title band, coloured rows
+        box.setPadding(dp(14), dp(10), dp(14), dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.BLACK);
-        bg.setCornerRadius(dp(24));
-        bg.setStroke(dp(1), Color.parseColor("#3E5C7C"));
+        bg.setCornerRadius(dp(6));
         box.setBackground(bg);
         box.setElevation(dp(8));
-        ttChips = new LinearLayout(this);
-        ttChips.setGravity(Gravity.CENTER);
-        box.addView(ttChips, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
-        ttImg = new ImageView(this);
-        ttImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        ttImg.setAdjustViewBounds(true);
-        ttImg.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, ttPage));
-            }
-        });
-        box.addView(ttImg, wide
-                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        TextView src = text(Teletext.SOURCE, 12);
-        src.setTextColor(Color.parseColor("#8FA3B8"));
-        box.addView(src);
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        TextView head = tt(String.format(java.util.Locale.ROOT, "100 YLE TEKSTI-TV  %02d:%02d",
+                now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE)), 15, Color.WHITE);
+        head.setBackgroundColor(Color.parseColor("#0000C8"));
+        head.setPadding(dp(8), dp(3), dp(8), dp(3));
+        box.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        ttImg = new LinearLayout(this);
+        ttImg.setOrientation(LinearLayout.VERTICAL);
+        box.addView(ttImg);
+        TextView src = tt(Teletext.SOURCE, 11, Color.parseColor("#00C8C8"));
+        src.setGravity(Gravity.END);
+        box.addView(src, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         ttShow(false);
         return box;
     }
 
-    /** the chosen page: the kept picture at once, a fresh one when asked */
-    private void ttShow(boolean fetch) {
+    private static android.graphics.Typeface teletextFont;
+
+    /** a row in the teletext font */
+    private TextView tt(String s, int sp, int color) {
+        if (teletextFont == null) {
+            try {
+                teletextFont = android.graphics.Typeface.createFromAsset(getAssets(), "unscii-16.ttf");
+            } catch (Exception e) {
+                teletextFont = android.graphics.Typeface.MONOSPACE;
+            }
+        }
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setTypeface(teletextFont);
+        t.setGravity(Gravity.START);
+        return t;
+    }
+
+    /** the front page's headlines, each after its page number as on the real page; a tap opens the news on the whole screen */
+    private void ttFill(List<Teletext.Headline> hs) {
         if (ttImg == null) return;
-        ttChips.removeAllViews();
-        for (final int p : Teletext.PAGES) {
-            Button b = new Button(this);
-            b.setText(String.valueOf(p));
-            b.setAllCaps(false);
-            b.setTextSize(14);
-            b.setMinHeight(0);
-            b.setMinimumHeight(0);
-            b.setPadding(dp(8), 0, dp(8), 0);
-            b.setTextColor(p == ttPage ? Color.BLACK : Color.WHITE);
-            GradientDrawable g = new GradientDrawable();
-            g.setColor(Color.parseColor(p == ttPage ? "#FFD27A" : "#24507A"));
-            g.setCornerRadius(dp(16));
-            b.setBackground(g);
-            b.setOnClickListener(new View.OnClickListener() {
+        ttImg.removeAllViews();
+        if (hs == null || hs.isEmpty()) {
+            // not fetched yet, or the page had no headlines to read: the page itself opens
+            TextView t = tt(ttTried ? "Avaa Teksti-TV >" : "Haetaan...", 16, ttTried ? Color.CYAN : Color.WHITE);
+            t.setPadding(0, dp(6), 0, dp(6));
+            t.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    ttPage = p;
-                    ttShow(true);
+                    startActivity(new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, 100));
                 }
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(32), 1);
-            lp.setMargins(dp(3), 0, dp(3), 0);
-            ttChips.addView(b, lp);
+            ttImg.addView(t);
+            return;
         }
-        android.graphics.Bitmap k = Teletext.kept(this, ttPage, 1);
-        if (k != null) ttImg.setImageBitmap(k);
-        if (!fetch && k != null) return;
-        final int page = ttPage;
+        for (int i = 0; i < Math.min(TT_MAX, hs.size()); i++) {
+            final Teletext.Headline h = hs.get(i);
+            // rows in teletext colours: yellow, white, cyan in turn
+            TextView t = tt(h.page + " " + h.title, 16, new int[]{Color.YELLOW, Color.WHITE, Color.CYAN}[i % 3]);
+            t.setMaxLines(1);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t.setPadding(0, dp(5), 0, dp(5));
+            t.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    startActivity(new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, h.page));
+                }
+            });
+            ttImg.addView(t);
+        }
+    }
+
+    private List<Teletext.Headline> ttLast;
+    private boolean ttTried;
+
+    private void ttShow(boolean fetch) {
+        if (ttImg == null) return;
+        ttFill(ttLast);
+        if (!fetch && ttLast != null) return;
         final Context app = getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
-                final android.graphics.Bitmap bm = Teletext.picture(app, page, 1);
+                final List<Teletext.Headline> hs = Teletext.headlines(app, 100);
                 runOnUiThread(new Runnable() {
                     public void run() {
-                        if (ttImg != null && bm != null && page == ttPage) ttImg.setImageBitmap(bm);
+                        ttTried = true;
+                        if (!hs.isEmpty()) ttLast = hs;
+                        ttFill(ttLast);
                     }
                 });
             }
@@ -341,7 +371,40 @@ public class HomeActivity extends Activity {
         return t;
     }
 
+    /** whether the panel puts clock and weather left and the entries right (standing, with Teksti-TV) */
+    private boolean panelSplit;
+
     private void fillPanel(org.json.JSONObject d) {
+        panel.setOrientation(LinearLayout.VERTICAL);
+        fillPanelRows(d);
+        if (!panelSplit || panel.getChildCount() == 0) return;
+        // clock and weather on the left, stacked; today and tomorrow on the right
+        LinearLayout top = (LinearLayout) panel.getChildAt(0);
+        View rest = panel.getChildCount() > 1 ? panel.getChildAt(1) : null;
+        panel.removeAllViews();
+        panel.setOrientation(LinearLayout.HORIZONTAL);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setGravity(Gravity.START | Gravity.TOP);
+        for (int i = 0; i < top.getChildCount(); i++) {
+            View c = top.getChildAt(i);
+            c.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            if (c instanceof LinearLayout) {
+                LinearLayout l = (LinearLayout) c;
+                l.setGravity(Gravity.START);
+                l.setPadding(0, dp(8), 0, 0);
+                for (int k = 0; k < l.getChildCount(); k++) {
+                    if (l.getChildAt(k) instanceof TextView) ((TextView) l.getChildAt(k)).setGravity(Gravity.START);
+                }
+            }
+        }
+        panel.addView(top, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 40));
+        if (rest != null) {
+            rest.setPadding(dp(14), 0, 0, 0);
+            panel.addView(rest, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 60));
+        }
+    }
+
+    private void fillPanelRows(org.json.JSONObject d) {
         panel.removeAllViews();
         java.util.Calendar now = java.util.Calendar.getInstance();
         LinearLayout top = new LinearLayout(this);
@@ -384,6 +447,13 @@ public class HomeActivity extends Activity {
                 tt.setPadding(0, dp(4), 0, 0);
                 weather.addView(tt);
             }
+            // a tap on the weather opens the hours and the week
+            weather.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    startActivity(new Intent(HomeActivity.this, WeatherActivity.class));
+                }
+            });
+            weather.addView(left("Sää ›", 14, "#8FC1FF"));
             top.addView(weather);
         }
         panel.addView(top);
@@ -614,13 +684,24 @@ public class HomeActivity extends Activity {
         ImageView iv = new ImageView(this);
         iv.setImageDrawable(icon);
         iv.setElevation(dp(4)); // the icon floats a little over the face
-        int side = tileDp * 52 / 100;
+        // small tiles: a smaller icon, so a two-line label still fits whole
+        boolean small = tileDp < 135;
+        int side = tileDp * (small ? 42 : 52) / 100;
         t.addView(iv, new LinearLayout.LayoutParams(dp(side), dp(side)));
-        TextView tv = text(label, tileDp >= 180 ? 20 : tileDp >= 150 ? 17 : 15);
+        TextView tv = text(label, tileDp >= 180 ? 20 : tileDp >= 150 ? 17 : small ? 13 : 15);
         tv.setMaxLines(2);
+        tv.setLineSpacing(0, 0.92f);
         tv.setShadowLayer(dp(3), 0, dp(1), Color.parseColor("#80000000"));
-        tv.setPadding(0, dp(8), 0, 0);
-        t.addView(tv);
+        tv.setPadding(0, dp(small ? 4 : 8), 0, 0);
+        // one long word (RangerGames) shrinks to fit on one line instead of breaking in two
+        if (!label.trim().contains(" ")) {
+            tv.setMaxLines(1);
+            int sz = tileDp >= 180 ? 20 : tileDp >= 150 ? 17 : small ? 13 : 15;
+            tv.setAutoSizeTextTypeUniformWithConfiguration(9, sz, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            t.addView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            t.addView(tv);
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(tileDp), dp(tileDp));
         lp.setMargins(dp(10), dp(10), dp(10), dp(14));
         t.setLayoutParams(lp);
