@@ -97,9 +97,10 @@ public class WeatherActivity extends Activity {
         if (n.optDouble("rain", 0) > 0) sub.append("   💧 ").append(fmt(n.optDouble("rain"))).append(" mm");
         col.addView(line(sub.toString(), 18, INK));
 
-        // the coming hours, side by side
-        JSONArray hours = wx.optJSONArray("hours");
-        if (hours != null && hours.length() > 0) {
+        // the coming hours, side by side, to the end of tomorrow
+        JSONArray hours = coming();
+        if (hours.length() == 0 && wx.optJSONArray("hours") != null) hours = wx.optJSONArray("hours");
+        if (hours.length() > 0) {
             col.addView(head("Seuraavat tunnit"));
             HorizontalScrollView hs = new HorizontalScrollView(this);
             LinearLayout row = new LinearLayout(this);
@@ -108,7 +109,7 @@ public class WeatherActivity extends Activity {
                 if (h == null) continue;
                 LinearLayout c = card(LinearLayout.VERTICAL);
                 c.setGravity(Gravity.CENTER_HORIZONTAL);
-                c.addView(center(h.optString("time", ""), 16, MUTED));
+                c.addView(center(h.optString("time", ""), 16, h.optString("time").equals("00:00") ? GOLD : MUTED));
                 c.addView(center(WardenFeed.icon(h.optInt("code", -1)), 30, INK));
                 TextView t = center(Math.round(h.optDouble("temp")) + "°", 20, INK);
                 t.setTypeface(Typeface.DEFAULT_BOLD);
@@ -159,6 +160,27 @@ public class WeatherActivity extends Activity {
         }
     }
 
+    /** from this hour to the end of tomorrow, from the hourly forecast (midnight in gold) */
+    private JSONArray coming() {
+        JSONArray out = new JSONArray();
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT);
+        String today = f.format(c.getTime());
+        int now = c.get(java.util.Calendar.HOUR_OF_DAY);
+        c.add(java.util.Calendar.DAY_OF_MONTH, 1);
+        String tomorrow = f.format(c.getTime());
+        for (String day : new String[]{today, tomorrow}) {
+            java.util.List<JSONObject> hs = byDay.get(day);
+            if (hs == null) continue;
+            for (JSONObject h : hs) {
+                int hour = Integer.parseInt(h.optString("time", "00:00").substring(0, 2));
+                if (day.equals(today) && hour < now) continue;
+                out.put(h);
+            }
+        }
+        return out;
+    }
+
     /** the hours that matter most, always shown under each day: morning 8, midday 12, afternoon 16 */
     private View keyHours(java.util.List<JSONObject> hs) {
         LinearLayout row = new LinearLayout(this);
@@ -180,6 +202,7 @@ public class WeatherActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setPadding(0, dp(6), 0, dp(4));
         for (JSONObject h : hs) {
+            if (Integer.parseInt(h.optString("time", "00:00").substring(0, 2)) < 6) continue;
             LinearLayout c = card(LinearLayout.VERTICAL);
             c.setGravity(Gravity.CENTER_HORIZONTAL);
             c.setBackgroundColor(Color.parseColor("#172638"));

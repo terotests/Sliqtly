@@ -19,7 +19,7 @@ import java.util.Map;
 /**
  * Hour-by-hour forecast for the week from Open-Meteo (free, no key), for the
  * place Warden's weather names: the place is found once with Open-Meteo's
- * geocoding and its coordinates kept. Every hour from 6 to 23.
+ * geocoding and its coordinates kept. Every hour of each day.
  */
 final class Forecast {
     private Forecast() {}
@@ -41,8 +41,6 @@ final class Forecast {
             JSONArray wind = h.optJSONArray("wind_speed_10m");
             for (int i = 0; i < time.length(); i++) {
                 String t = time.getString(i); // 2026-12-21T18:00
-                int hour = Integer.parseInt(t.substring(11, 13));
-                if (hour < 6) continue;
                 JSONObject o = new JSONObject();
                 o.put("time", t.substring(11, 16));
                 o.put("temp", temp.optDouble(i));
