@@ -192,7 +192,6 @@ public class HomeActivity extends Activity {
                 : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(panelH));
         plp.setMargins(dp(8), dp(8), dp(8), dp(12));
         if (tt) {
-            // Teksti-TV beside the events: right of them standing, under them lying
             // Teksti-TV under the panel
             LinearLayout pair = new LinearLayout(this);
             pair.setOrientation(LinearLayout.VERTICAL);
@@ -206,9 +205,12 @@ public class HomeActivity extends Activity {
         } else {
             all.addView(panel, plp);
         }
-        all.addView(grid, wide
+        LinearLayout.LayoutParams glp = wide
                 ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 56)
-                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
+        // standing with Teksti-TV: the apps on top, then clock and calendar, Teksti-TV at the bottom
+        if (panelSplit) all.addView(grid, Policy.owner(this) ? 0 : 1, glp);
+        else all.addView(grid, glp);
         return all;
     }
 
