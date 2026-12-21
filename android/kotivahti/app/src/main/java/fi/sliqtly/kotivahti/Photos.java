@@ -140,6 +140,44 @@ final class Photos {
         return b.toString();
     }
 
+    static final int NEW = 0, DELETED = 1;
+
+    /** a picture on the camera and whether the tablet has it */
+    static final class Cam {
+        final File file;
+        final int state;
+        Cam(File file, int state) { this.file = file; this.state = state; }
+    }
+
+    /** every picture on the drives, newest first, at most max */
+    static List<Cam> onDrives(Context c, int max) {
+        List<File> files = new ArrayList<>();
+        if (canReadDrives()) for (File d : drives(c)) collectAll(d, 0, files);
+        Collections.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        java.util.Set<String> del = deleted(c);
+        List<Cam> out = new ArrayList<>();
+        for (File f : files) {
+            if (out.size() >= max) break;
+            String t = target(f);
+            File mine = new File(dir(c), t);
+            if (mine.exists() && mine.length() == f.length()) continue; // already on the tablet: never offered
+            out.add(new Cam(f, del.contains(t + ":" + f.length()) ? DELETED : NEW));
+        }
+        return out;
+    }
+
+    private static void collectAll(File d, int depth, List<File> out) {
+        File[] list = d.listFiles();
+        if (list == null || depth > 4) return;
+        for (File f : list) {
+            if (f.isDirectory()) {
+                if (!f.getName().startsWith(".")) collectAll(f, depth + 1, out);
+            } else if (isPicture(f.getName())) {
+                out.add(f);
+            }
+        }
+    }
+
     /** pictures on the drives that the device does not have yet */
     static List<File> newOnDrives(Context c) {
         List<File> out = new ArrayList<>();
@@ -172,6 +210,15 @@ final class Photos {
     private static java.util.Set<String> deleted(Context c) {
         return c.getSharedPreferences("photos", Context.MODE_PRIVATE)
                 .getStringSet("deleted", Collections.<String>emptySet());
+    }
+
+    /** a deleted picture chosen again: offer it as usual from now on */
+    private static void undelete(Context c, String key) {
+        java.util.Set<String> d = deleted(c);
+        if (!d.contains(key)) return;
+        java.util.Set<String> n = new java.util.HashSet<>(d);
+        n.remove(key);
+        c.getSharedPreferences("photos", Context.MODE_PRIVATE).edit().putStringSet("deleted", n).apply();
     }
 
     /** deletes the tablet's copy and remembers it, so the camera's copy is not brought back */
@@ -208,6 +255,7 @@ final class Photos {
                 copy(src, tmp);
                 if (tmp.renameTo(dst)) {
                     dst.setLastModified(src.lastModified());
+                    undelete(c, dst.getName() + ":" + src.length());
                     n++;
                 }
             } catch (IOException e) {
