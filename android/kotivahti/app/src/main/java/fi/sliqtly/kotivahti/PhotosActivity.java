@@ -47,6 +47,9 @@ public class PhotosActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
+    /** thumbnails on their own thread, so a slow camera card never holds up an import */
+    private ExecutorService thumbWork = Executors.newSingleThreadExecutor();
+    private volatile int shown; // counts screen rebuilds; old thumbnail jobs skip themselves
     private final LruCache<String, Bitmap> thumbs = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
         @Override
         protected int sizeOf(String k, Bitmap b) {
@@ -113,6 +116,7 @@ public class PhotosActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         work.shutdownNow();
+        thumbWork.shutdownNow();
     }
 
     @Override
@@ -130,6 +134,7 @@ public class PhotosActivity extends Activity {
 
     private void show() {
         pics = Photos.all(this);
+        shown++;
         root.removeAllViews();
         root.addView(picking != null ? picker() : open >= 0 && open < pics.size() ? big() : grid());
     }
@@ -390,13 +395,19 @@ public class PhotosActivity extends Activity {
         LinearLayout quick = new LinearLayout(this);
         quick.setGravity(Gravity.CENTER);
         quick.setPadding(dp(16), 0, dp(16), dp(8));
+        final List<Runnable> paints = new java.util.ArrayList<>();
         quick.addView(button("Valitse kaikki", CARD, () -> {
             for (Photos.Cam k : picking) chosen.add(k.file.getPath());
-            show();
+            for (Runnable r : paints) r.run();
+            count.run();
         }), new LinearLayout.LayoutParams(dp(220), dp(56)));
         View gap = new View(this);
         quick.addView(gap, new LinearLayout.LayoutParams(dp(16), 1));
-        quick.addView(button("Poista valinnat", CARD, () -> { chosen.clear(); show(); }), new LinearLayout.LayoutParams(dp(220), dp(56)));
+        quick.addView(button("Poista valinnat", CARD, () -> {
+            chosen.clear();
+            for (Runnable r : paints) r.run();
+            count.run();
+        }), new LinearLayout.LayoutParams(dp(220), dp(56)));
         col.addView(quick);
 
         int cols = getResources().getConfiguration().screenWidthDp > getResources().getConfiguration().screenHeightDp ? 5 : 3;
@@ -443,6 +454,7 @@ public class PhotosActivity extends Activity {
                 cell.setForeground(on ? null : new android.graphics.drawable.ColorDrawable(Color.argb(k.state == Photos.NEW ? 60 : 120, 0, 0, 0)));
             };
             paint.run();
+            paints.add(paint);
             cell.setOnClickListener(v -> {
                 String key = k.file.getPath();
                 if (!chosen.remove(key)) chosen.add(key);
@@ -461,6 +473,8 @@ public class PhotosActivity extends Activity {
         List<File> files = new java.util.ArrayList<>();
         for (Photos.Cam k : picking) if (chosen.contains(k.file.getPath())) files.add(k.file);
         picking = null;
+        thumbWork.shutdownNow(); // the camera's thumbnails are no longer needed
+        thumbWork = Executors.newSingleThreadExecutor();
         if (files.isEmpty()) { show(); return; }
         bringing = true;
         bring(files);
@@ -491,7 +505,9 @@ public class PhotosActivity extends Activity {
             return;
         }
         iv.setTag(f.getPath());
-        work.execute(() -> {
+        final int gen = shown;
+        (thumb ? thumbWork : work).execute(() -> {
+            if (thumb && gen != shown) return; // the screen was rebuilt: this view is gone
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(f.getPath(), o);
