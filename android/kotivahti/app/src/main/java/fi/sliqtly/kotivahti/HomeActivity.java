@@ -106,7 +106,8 @@ public class HomeActivity extends Activity {
         panel = null;
         ttImg = null;
         root.addView(parent ? parentView() : kioskView());
-        root.addView(corner(), new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.TOP | Gravity.END));
+        int cs = !parent && panelSplit ? 64 : 96;
+        root.addView(corner(), new FrameLayout.LayoutParams(dp(cs), dp(cs), Gravity.TOP | Gravity.END));
         if (!Pin.isSet(this) && !asking) askNewPin(false);
     }
 
@@ -139,9 +140,9 @@ public class HomeActivity extends Activity {
         // standing with Teksti-TV: clock and weather left, today and tomorrow right, Teksti-TV under them
         panelSplit = tt && !wide;
         int ttH = panelSplit ? 64 + TT_MAX * 32 : 0;
-        int panelH = wide ? h - 40 : panelSplit ? 210 : panelBig ? Math.min(360, h * 36 / 100) : 190;
+        int panelH = wide ? h - 40 : panelSplit ? 250 : panelBig ? Math.min(360, h * 36 / 100) : 190;
         int tilesW = wide ? w * 56 / 100 - 24 : w - 32;
-        int tilesH = wide ? h - 40 : h - panelH - ttH - 56;
+        int tilesH = wide ? h - 40 : h - panelH - ttH - 56 - (panelSplit ? 44 : 0);
         int per = layoutTiles(count, tilesW, tilesH); // tileDp before the tiles are made
         if (!Contacts.all(this).isEmpty()) tiles.add(familyTile());
         tiles.add(photosTile());
@@ -185,7 +186,8 @@ public class HomeActivity extends Activity {
 
         LinearLayout all = new LinearLayout(this);
         all.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        all.setPadding(dp(16), dp(20), dp(16), dp(16));
+        // the apps on top: room above them for the parent's corner, so it covers no app
+        all.setPadding(dp(16), dp(panelSplit ? 64 : 20), dp(16), dp(16));
         if (!Policy.owner(this)) all.addView(text("Kotivahti ei vielä hallitse laitetta: aja setup-device.sh Macilta.", 16));
         LinearLayout.LayoutParams plp = wide
                 ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 44)
