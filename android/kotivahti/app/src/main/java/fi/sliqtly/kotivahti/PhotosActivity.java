@@ -8,13 +8,17 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -43,6 +47,9 @@ public class PhotosActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
+    /** thumbnails on their own thread, so a slow camera card never holds up an import */
+    private ExecutorService thumbWork = Executors.newSingleThreadExecutor();
+    private volatile int shown; // counts screen rebuilds; old thumbnail jobs skip themselves
     private final LruCache<String, Bitmap> thumbs = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
         @Override
         protected int sizeOf(String k, Bitmap b) {
@@ -58,7 +65,7 @@ public class PhotosActivity extends Activity {
     private final BroadcastReceiver mounted = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
-            main.postDelayed(PhotosActivity.this::offer, 1500); // the drive needs a moment to show its files
+            main.postDelayed(() -> { show(); offer(); }, 1500); // the drive needs a moment to show its files
         }
     };
 
@@ -69,31 +76,55 @@ public class PhotosActivity extends Activity {
         setContentView(root);
     }
 
+    /** USB drives are not announced to apps, so look every 2 s while this screen is open */
+    private String lastDrives = "";
+    private final Runnable poll = new Runnable() {
+        public void run() {
+            String now = Photos.signature(PhotosActivity.this);
+            if (!now.equals(lastDrives)) {
+                lastDrives = now;
+                if (Photos.drives(PhotosActivity.this).isEmpty()) picking = null; // the camera was unplugged
+                show();
+                offer();
+            }
+            main.postDelayed(this, 2000);
+        }
+    };
+
     @Override
     protected void onResume() {
         super.onResume();
         IntentFilter f = new IntentFilter(Intent.ACTION_MEDIA_MOUNTED);
+        f.addAction(Intent.ACTION_MEDIA_UNMOUNTABLE); // shows why a camera does not open
+        f.addAction(Intent.ACTION_MEDIA_REMOVED);
         f.addDataScheme("file");
         registerReceiver(mounted, f);
+        lastDrives = Photos.signature(this);
         show();
         offer();
+        main.postDelayed(poll, 2000);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         unregisterReceiver(mounted);
+        main.removeCallbacks(poll);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         work.shutdownNow();
+        thumbWork.shutdownNow();
     }
 
     @Override
     public void onBackPressed() {
-        if (open >= 0) {
+        if (picking != null) {
+            picking = null;
+            show();
+        } else if (open >= 0) {
             open = -1;
             show();
         } else {
@@ -103,8 +134,9 @@ public class PhotosActivity extends Activity {
 
     private void show() {
         pics = Photos.all(this);
+        shown++;
         root.removeAllViews();
-        root.addView(open >= 0 && open < pics.size() ? big() : grid());
+        root.addView(picking != null ? picker() : open >= 0 && open < pics.size() ? big() : grid());
     }
 
     // --- the grid ---
@@ -122,6 +154,13 @@ public class PhotosActivity extends Activity {
             top.addView(button("📷 Tuo kamerasta", GREEN, this::offerAlways), new LinearLayout.LayoutParams(dp(250), dp(64)));
         }
         col.addView(top);
+        if (Photos.storageAttached(this) && Photos.drives(this).isEmpty()) {
+            col.addView(text("Kamera löytyi, avataan…", 22));
+        }
+        String problem = Photos.problem(this);
+        if (problem != null && Photos.drives(this).isEmpty()) {
+            col.addView(text("Kamera on kiinni, mutta tabletti ei saa sitä auki (" + problem + ").", 22));
+        }
         if (pics.isEmpty()) {
             col.addView(text("Ei vielä kuvia. Kytke kamera tablettiin johdolla, niin kuvat tulevat tänne.", 22));
         }
@@ -154,6 +193,8 @@ public class PhotosActivity extends Activity {
 
     // --- one picture big ---
 
+    private boolean controls = true; // tap the photo to hide or show the buttons
+
     private View big() {
         FrameLayout f = new FrameLayout(this);
         f.setBackgroundColor(Color.BLACK);
@@ -162,18 +203,104 @@ public class PhotosActivity extends Activity {
         f.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         load(iv, pics.get(open), Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels), false);
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER);
-        bar.setPadding(dp(12), dp(12), dp(12), dp(12));
-        bar.addView(button("←", CARD, () -> step(-1)), new LinearLayout.LayoutParams(dp(110), dp(72)));
-        bar.addView(button("Ruudukko", CARD, () -> {
-            open = -1;
-            show();
-        }), new LinearLayout.LayoutParams(dp(170), dp(72)));
-        bar.addView(button("🗑", ACCENT, this::askDelete), new LinearLayout.LayoutParams(dp(90), dp(72)));
-        bar.addView(button("→", CARD, () -> step(1)), new LinearLayout.LayoutParams(dp(110), dp(72)));
-        f.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        // swipe to the next or previous picture, tap to hide the buttons
+        final float[] down = new float[1];
+        iv.setOnTouchListener((v, e) -> {
+            if (e.getAction() == MotionEvent.ACTION_DOWN) down[0] = e.getX();
+            if (e.getAction() == MotionEvent.ACTION_UP) {
+                float dx = e.getX() - down[0];
+                if (Math.abs(dx) > dp(60)) step(dx < 0 ? 1 : -1);
+                else { controls = !controls; show(); }
+            }
+            return true;
+        });
+        if (!controls) return f;
+
+        // top: a soft shade with back, the count and delete
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(16), dp(16), dp(16), dp(28));
+        top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.argb(170, 0, 0, 0), Color.TRANSPARENT}));
+        top.addView(round(Icon.GRID, () -> { open = -1; show(); }), new LinearLayout.LayoutParams(dp(64), dp(64)));
+        TextView count = text((open + 1) + " / " + pics.size(), 20);
+        count.setShadowLayer(dp(3), 0, 0, Color.BLACK);
+        top.addView(count, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        top.addView(round(Icon.TRASH, this::askDelete), new LinearLayout.LayoutParams(dp(64), dp(64)));
+        f.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
+        // the arrows: round glass buttons at the middle of each side
+        if (pics.size() > 1) {
+            FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(dp(76), dp(76), Gravity.START | Gravity.CENTER_VERTICAL);
+            l.leftMargin = dp(14);
+            f.addView(round(Icon.LEFT, () -> step(-1)), l);
+            FrameLayout.LayoutParams r = new FrameLayout.LayoutParams(dp(76), dp(76), Gravity.END | Gravity.CENTER_VERTICAL);
+            r.rightMargin = dp(14);
+            f.addView(round(Icon.RIGHT, () -> step(1)), r);
+        }
         return f;
+    }
+
+    private enum Icon { LEFT, RIGHT, GRID, TRASH }
+
+    /** a round see-through button with a drawn white icon */
+    private View round(final Icon icon, final Runnable r) {
+        View b = new View(this) {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override
+            protected void drawableStateChanged() {
+                super.drawableStateChanged();
+                invalidate(); // darker while pressed
+            }
+            @Override
+            protected void onDraw(Canvas c) {
+                float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, s = Math.min(w, h);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(Color.argb(isPressed() ? 150 : 95, 20, 30, 45));
+                c.drawCircle(cx, cy, s / 2 - 1, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(1.5f);
+                p.setColor(Color.argb(140, 255, 255, 255));
+                c.drawCircle(cx, cy, s / 2 - 1.5f, p);
+                p.setColor(Color.WHITE);
+                p.setStrokeWidth(s * 0.075f);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setStrokeJoin(Paint.Join.ROUND);
+                float u = s * 0.14f;
+                Path path = new Path();
+                switch (icon) {
+                    case LEFT:
+                        path.moveTo(cx + u * 0.6f, cy - u * 1.3f); path.lineTo(cx - u * 0.7f, cy); path.lineTo(cx + u * 0.6f, cy + u * 1.3f);
+                        c.drawPath(path, p);
+                        break;
+                    case RIGHT:
+                        path.moveTo(cx - u * 0.6f, cy - u * 1.3f); path.lineTo(cx + u * 0.7f, cy); path.lineTo(cx - u * 0.6f, cy + u * 1.3f);
+                        c.drawPath(path, p);
+                        break;
+                    case GRID:
+                        p.setStrokeWidth(s * 0.045f);
+                        float g = u * 0.55f, sq = u * 0.8f;
+                        for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
+                            float x = cx - g / 2 - sq + i * (sq + g), y = cy - g / 2 - sq + j * (sq + g);
+                            c.drawRoundRect(x, y, x + sq, y + sq, s * 0.03f, s * 0.03f, p);
+                        }
+                        break;
+                    case TRASH:
+                        p.setStrokeWidth(s * 0.05f);
+                        c.drawLine(cx - u * 1.2f, cy - u * 0.9f, cx + u * 1.2f, cy - u * 0.9f, p);
+                        c.drawLine(cx - u * 0.4f, cy - u * 1.25f, cx + u * 0.4f, cy - u * 1.25f, p);
+                        path.moveTo(cx - u * 0.9f, cy - u * 0.6f); path.lineTo(cx - u * 0.7f, cy + u * 1.3f);
+                        path.lineTo(cx + u * 0.7f, cy + u * 1.3f); path.lineTo(cx + u * 0.9f, cy - u * 0.6f);
+                        c.drawPath(path, p);
+                        c.drawLine(cx, cy - u * 0.2f, cx, cy + u * 0.9f, p);
+                        break;
+                }
+            }
+        };
+        b.setClickable(true);
+        b.setOnClickListener(v -> r.run());
+        b.setContentDescription(icon.name());
+        return b;
     }
 
     private void step(int d) {
@@ -204,7 +331,7 @@ public class PhotosActivity extends Activity {
         work.execute(() -> {
             final List<File> fresh = Photos.newOnDrives(this);
             main.post(() -> {
-                if (!fresh.isEmpty() && !bringing && !isFinishing()) ask(fresh);
+                if (!fresh.isEmpty() && !bringing && picking == null && !isFinishing()) pick();
             });
         });
     }
@@ -215,24 +342,140 @@ public class PhotosActivity extends Activity {
             info("Tabletti ei vielä saa lukea kameraa. Vanhempi: setup-device.sh photos Macilta.");
             return;
         }
+        pick();
+    }
+
+    // --- choosing what to bring: the camera's pictures, newest first ---
+
+    private static final int PICK_MAX = 300;
+    private List<Photos.Cam> picking; // non-null while the chooser is open
+    private final java.util.Set<String> chosen = new java.util.HashSet<>();
+
+    /** opens the chooser: new pictures ticked, deleted and already brought ones not */
+    private void pick() {
+        bringing = true;
         work.execute(() -> {
-            final List<File> fresh = Photos.newOnDrives(this);
+            final List<Photos.Cam> all = Photos.onDrives(this, PICK_MAX);
             main.post(() -> {
-                if (fresh.isEmpty()) info("Kamerassa ei ole uusia kuvia.");
-                else ask(fresh);
+                bringing = false;
+                if (isFinishing()) return;
+                if (all.isEmpty()) {
+                    info("Kamerassa ei ole uusia kuvia.");
+                    return;
+                }
+                picking = all;
+                chosen.clear();
+                for (Photos.Cam k : all) if (k.state == Photos.NEW) chosen.add(k.file.getPath());
+                show();
             });
         });
     }
 
-    private void ask(final List<File> fresh) {
+    private View picker() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setBackgroundColor(Color.parseColor("#0F2236"));
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(16), dp(20), dp(16), dp(8));
+        top.addView(button("Peruuta", Color.TRANSPARENT, () -> { picking = null; show(); }), new LinearLayout.LayoutParams(dp(150), dp(64)));
+        top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1)); // the green button already tells the count
+        final Button go = button("", GREEN, this::bringChosen);
+        top.addView(go, new LinearLayout.LayoutParams(dp(230), dp(64)));
+        col.addView(top);
+        final Runnable count = () -> {
+            go.setText("Tuo " + chosen.size() + (chosen.size() == 1 ? " kuva" : " kuvaa"));
+            go.setEnabled(!chosen.isEmpty());
+            go.setAlpha(chosen.isEmpty() ? 0.4f : 1f);
+        };
+        count.run();
+
+        LinearLayout quick = new LinearLayout(this);
+        quick.setGravity(Gravity.CENTER);
+        quick.setPadding(dp(16), 0, dp(16), dp(8));
+        final List<Runnable> paints = new java.util.ArrayList<>();
+        quick.addView(button("Valitse kaikki", CARD, () -> {
+            for (Photos.Cam k : picking) chosen.add(k.file.getPath());
+            for (Runnable r : paints) r.run();
+            count.run();
+        }), new LinearLayout.LayoutParams(dp(220), dp(56)));
+        View gap = new View(this);
+        quick.addView(gap, new LinearLayout.LayoutParams(dp(16), 1));
+        quick.addView(button("Poista valinnat", CARD, () -> {
+            chosen.clear();
+            for (Runnable r : paints) r.run();
+            count.run();
+        }), new LinearLayout.LayoutParams(dp(220), dp(56)));
+        col.addView(quick);
+
+        int cols = getResources().getConfiguration().screenWidthDp > getResources().getConfiguration().screenHeightDp ? 5 : 3;
+        int size = (getResources().getDisplayMetrics().widthPixels - dp(32)) / cols - dp(8);
+        GridLayout g = new GridLayout(this);
+        g.setColumnCount(cols);
+        g.setPadding(dp(16), 0, dp(16), dp(16));
+        java.text.SimpleDateFormat day = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT);
+        for (final Photos.Cam k : picking) {
+            final FrameLayout cell = new FrameLayout(this);
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.width = size;
+            lp.height = size * 3 / 4;
+            lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+            cell.setLayoutParams(lp);
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setBackgroundColor(CARD);
+            cell.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            load(iv, k.file, size, true);
+            String note = k.state == Photos.DELETED ? "Poistettu" : day.format(new java.util.Date(k.file.lastModified()));
+            TextView label = new TextView(this);
+            label.setText(note);
+            label.setTextColor(Color.WHITE);
+            label.setTextSize(14);
+            label.setPadding(dp(8), dp(4), dp(8), dp(4));
+            label.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{Color.argb(170, 0, 0, 0), Color.TRANSPARENT}));
+            cell.addView(label, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+            final TextView tick = new TextView(this);
+            tick.setGravity(Gravity.CENTER);
+            tick.setTextColor(Color.WHITE);
+            tick.setTextSize(20);
+            FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP | Gravity.END);
+            tl.setMargins(0, dp(6), dp(6), 0);
+            cell.addView(tick, tl);
+            final Runnable paint = () -> {
+                boolean on = chosen.contains(k.file.getPath());
+                GradientDrawable c = new GradientDrawable();
+                c.setShape(GradientDrawable.OVAL);
+                c.setColor(on ? GREEN : Color.argb(90, 0, 0, 0));
+                c.setStroke(dp(2), Color.WHITE);
+                tick.setBackground(c);
+                tick.setText(on ? "✓" : "");
+                cell.setForeground(on ? null : new android.graphics.drawable.ColorDrawable(Color.argb(k.state == Photos.NEW ? 60 : 120, 0, 0, 0)));
+            };
+            paint.run();
+            paints.add(paint);
+            cell.setOnClickListener(v -> {
+                String key = k.file.getPath();
+                if (!chosen.remove(key)) chosen.add(key);
+                paint.run();
+                count.run();
+            });
+            g.addView(cell);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(g);
+        col.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        return col;
+    }
+
+    private void bringChosen() {
+        List<File> files = new java.util.ArrayList<>();
+        for (Photos.Cam k : picking) if (chosen.contains(k.file.getPath())) files.add(k.file);
+        picking = null;
+        thumbWork.shutdownNow(); // the camera's thumbnails are no longer needed
+        thumbWork = Executors.newSingleThreadExecutor();
+        if (files.isEmpty()) { show(); return; }
         bringing = true;
-        new AlertDialog.Builder(this)
-                .setTitle("Kamera kytketty")
-                .setMessage("Kamerassa on " + fresh.size() + (fresh.size() == 1 ? " uusi kuva." : " uutta kuvaa.") + " Tuodaanko ne?")
-                .setPositiveButton("Tuo kuvat", (d, w) -> bring(fresh))
-                .setNegativeButton("Ei nyt", (d, w) -> bringing = false)
-                .setOnCancelListener(x -> bringing = false)
-                .show();
+        bring(files);
     }
 
     private void bring(final List<File> fresh) {
@@ -260,7 +503,9 @@ public class PhotosActivity extends Activity {
             return;
         }
         iv.setTag(f.getPath());
-        work.execute(() -> {
+        final int gen = shown;
+        (thumb ? thumbWork : work).execute(() -> {
+            if (thumb && gen != shown) return; // the screen was rebuilt: this view is gone
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(f.getPath(), o);

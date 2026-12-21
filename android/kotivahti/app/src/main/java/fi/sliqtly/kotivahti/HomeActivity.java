@@ -65,6 +65,14 @@ public class HomeActivity extends Activity {
         }
     };
 
+    private final BroadcastReceiver attached = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (Parent.active(HomeActivity.this) || !Photos.canReadDrives() || !Photos.storageAttached(c)) return;
+            startActivity(new Intent(HomeActivity.this, PhotosActivity.class));
+        }
+    };
+
     private final BroadcastReceiver mounted = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
@@ -80,6 +88,8 @@ public class HomeActivity extends Activity {
         IntentFilter usb = new IntentFilter(Intent.ACTION_MEDIA_MOUNTED);
         usb.addDataScheme("file");
         registerReceiver(mounted, usb);
+        // USB drives mount "not visible to apps" and send no MEDIA_MOUNTED: the plug-in itself opens the photos
+        registerReceiver(attached, new IntentFilter(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED));
         show();
         handler.post(feed);
         handler.post(clock);
@@ -90,6 +100,7 @@ public class HomeActivity extends Activity {
         super.onPause();
         unregisterReceiver(changed);
         unregisterReceiver(mounted);
+        unregisterReceiver(attached);
         handler.removeCallbacks(feed);
         handler.removeCallbacks(clock);
     }
@@ -505,6 +516,20 @@ public class HomeActivity extends Activity {
     }
 
     /** Yle's free API keys (developer.yle.fi) for Teksti-TV; empty takes it off */
+    /** what the tablet sees on USB right now: devices, drives and their state */
+    private void usbStatus() {
+        TextView t = text(Photos.usbStatus(this), 18);
+        t.setTextIsSelectable(true);
+        t.setPadding(dp(20), dp(12), dp(20), dp(12));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(t);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle("USB-tila").setView(sv)
+                .setPositiveButton("Sulje", null)
+                .setNeutralButton("Päivitä", null).create();
+        d.setOnShowListener(x -> d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> t.setText(Photos.usbStatus(this))));
+        d.show();
+    }
+
     private void teletextKeys() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -757,6 +782,11 @@ public class HomeActivity extends Activity {
         col.addView(button(Teletext.ready(this) ? "Teksti-TV ✓ (vaihda avain)" : "Teksti-TV-avain", new Runnable() {
             public void run() {
                 teletextKeys();
+            }
+        }));
+        col.addView(button("USB-tila (kamera)", new Runnable() {
+            public void run() {
+                usbStatus();
             }
         }));
         col.addView(button("Perheen numerot", new Runnable() {

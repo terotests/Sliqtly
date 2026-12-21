@@ -114,6 +114,9 @@ func (s *wardenService) displayDevices(ctx context.Context, sp *wardenSpace) ([]
 		if seen, ok := d["seen"].(string); ok {
 			m["seen"] = seen
 		}
+		if kids, _ := d["kids"].(bool); kids {
+			m["kids_only"] = true
+		}
 		l = append(l, dev{at, m})
 	}
 	sort.Slice(l, func(a, b int) bool { return l[a].at < l[b].at })
@@ -233,6 +236,29 @@ func (s *wardenService) homeDisplay(ctx context.Context, sp *wardenSpace, a map[
 			return nil, roomErr{"no such device: home_display lists them (device_id)"}
 		}
 		out["removed"] = id
+	}
+	// a children's display shows only the entries with a ward; all_entries undoes it
+	for arg, kids := range map[string]bool{"kids_only": true, "all_entries": false} {
+		id := strings.TrimSpace(argStr(a, arg))
+		if id == "" {
+			continue
+		}
+		docs, ids, err := s.db.WhereEq(ctx, wardenTVDevices, "space", sp.id)
+		if err != nil {
+			return nil, err
+		}
+		found := false
+		for i := range docs {
+			if strings.HasPrefix(ids[i], id) && len(id) >= 6 {
+				if err := s.db.Update(ctx, wardenTVDevices, ids[i], Doc{"kids": kids}); err != nil {
+					return nil, err
+				}
+				found = true
+			}
+		}
+		if !found {
+			return nil, roomErr{"no such device: home_display lists them (device_id)"}
+		}
 	}
 	if l, ok := a["stops"].([]any); ok {
 		if err := s.setDisplayStops(ctx, sp, l); err != nil {
@@ -396,6 +422,9 @@ func serveWardenDisplay(env *Env, w http.ResponseWriter, r *http.Request, p stri
 			editorJSON(w, 503, map[string]string{"error": "The space could not be reached"})
 			return
 		}
+		if kids, _ := dev["kids"].(bool); kids {
+			days = wardenKidsOnly(days)
+		}
 		editorJSON(w, 200, map[string]any{"from": from.Format("2006-01-02"), "days": days})
 	case sub == "data" && r.Method == http.MethodGet:
 		out, err := env.warden.displayData(ctx, sp, wardenLatLon(r))
@@ -404,6 +433,9 @@ func serveWardenDisplay(env *Env, w http.ResponseWriter, r *http.Request, p stri
 			return
 		}
 		out["device"] = docStr(dev, "name")
+		if kids, _ := dev["kids"].(bool); kids {
+			out["days"] = wardenKidsOnly(out["days"].([]any))
+		}
 		// when it was last seen, kept a minute apart
 		now := env.warden.now().UTC().Format("2006-01-02T15:04")
 		if docStr(dev, "seen") != now {
@@ -554,6 +586,27 @@ func (s *wardenService) displayData(ctx context.Context, sp *wardenSpace, at []f
 	}
 	out["stops"] = stops
 	return out, nil
+}
+
+// a children's display (its device's "kids"): only the entries that
+// concern a ward, so the adults' own entries never reach it
+func wardenKidsOnly(days []any) []any {
+	out := []any{}
+	for _, d := range days {
+		day, _ := d.(map[string]any)
+		if day == nil {
+			continue
+		}
+		items := []any{}
+		l, _ := day["items"].([]any)
+		for _, it := range l {
+			if m, _ := it.(map[string]any); m != nil && docStr(m, "ward") != "" {
+				items = append(items, m)
+			}
+		}
+		out = append(out, map[string]any{"day": day["day"], "items": items})
+	}
+	return out
 }
 
 // the days from..from+n-1 (dates at UTC midnight) with their entries
