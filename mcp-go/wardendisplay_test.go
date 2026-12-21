@@ -192,6 +192,43 @@ func TestWardenDisplay(t *testing.T) {
 	code, _ = call("GET", "data?from=2026-12-01", "", "")
 	eq(t, code, 401, "a cal needs the device too")
 
+	// a child's tablet: only the entries that concern a ward
+	devID := devs[0].(map[string]any)["device_id"].(string)
+	all := 0
+	for i := range d.Days {
+		all += len(d.Days[i].Items)
+	}
+	code, out = wardenCall(t, base, "tero", "home_display", map[string]any{"space_id": sid, "kids_only": devID})
+	eq(t, []any{code, out["devices"].([]any)[0].(map[string]any)["kids_only"]}, []any{200, true}, "the device is marked")
+	kidsOf := func(p string) (n int, ok bool) {
+		var k struct {
+			Days []struct {
+				Items []map[string]any `json:"items"`
+			} `json:"days"`
+		}
+		_, b := call("GET", p, secret, "")
+		json.Unmarshal([]byte(b), &k)
+		ok = len(k.Days) > 0
+		for _, dd := range k.Days {
+			for _, it := range dd.Items {
+				n++
+				if it["ward"] == nil || it["ward"] == "" {
+					ok = false
+				}
+			}
+		}
+		return
+	}
+	n, ok := kidsOf("data")
+	eq(t, []any{ok, n > 0, n < all}, []any{true, true, true}, "the week shows only entries with a ward")
+	_, ok = kidsOf("data?from=2026-11-30&days=42")
+	eq(t, ok, true, "so does a calendar page")
+	code, _ = wardenCall(t, base, "tero", "home_display", map[string]any{"space_id": sid, "all_entries": devID})
+	n, _ = kidsOf("data")
+	eq(t, []any{code, n}, []any{200, all}, "all_entries shows everything again")
+	code, _ = wardenCall(t, base, "tero", "home_display", map[string]any{"space_id": sid, "kids_only": "nope00"})
+	eq(t, code, 400, "an unknown device")
+
 	// the display's own picker
 	code, body = call("GET", "stops?q=keskustori", secret, "")
 	eq(t, []any{code, strings.Contains(body, `"lines":["3","8A","30"]`)}, []any{200, true}, "stops found with their lines")
