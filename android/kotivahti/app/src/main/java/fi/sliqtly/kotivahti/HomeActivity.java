@@ -418,6 +418,13 @@ public class HomeActivity extends Activity {
                 tt.setPadding(0, dp(4), 0, 0);
                 weather.addView(tt);
             }
+            // a tap on the weather opens the hours and the week
+            weather.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    startActivity(new Intent(HomeActivity.this, WeatherActivity.class));
+                }
+            });
+            weather.addView(left("Sää ›", 14, "#8FC1FF"));
             top.addView(weather);
         }
         panel.addView(top);
