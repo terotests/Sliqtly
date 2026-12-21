@@ -267,7 +267,7 @@ public class HomeActivity extends Activity {
         return t;
     }
 
-    /** the front page's headlines, without page numbers; a tap opens the news on the whole screen */
+    /** the front page's headlines, each after its page number as on the real page; a tap opens the news on the whole screen */
     private void ttFill(List<Teletext.Headline> hs) {
         if (ttImg == null) return;
         ttImg.removeAllViews();
@@ -286,7 +286,7 @@ public class HomeActivity extends Activity {
         for (int i = 0; i < Math.min(TT_MAX, hs.size()); i++) {
             final Teletext.Headline h = hs.get(i);
             // rows in teletext colours: yellow, white, cyan in turn
-            TextView t = tt(h.title, 16, new int[]{Color.YELLOW, Color.WHITE, Color.CYAN}[i % 3]);
+            TextView t = tt(h.page + " " + h.title, 16, new int[]{Color.YELLOW, Color.WHITE, Color.CYAN}[i % 3]);
             t.setMaxLines(1);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setPadding(0, dp(5), 0, dp(5));
