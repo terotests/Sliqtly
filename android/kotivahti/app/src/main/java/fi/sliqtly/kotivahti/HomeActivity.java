@@ -820,7 +820,7 @@ public class HomeActivity extends Activity {
                 openSettings(Settings.ACTION_SETTINGS);
             }
         }));
-        col.addView(button(WardenFeed.paired(this) ? "Warden liitetty ✓ (liitä uudelleen)" : "Liitä Warden", new Runnable() {
+        col.addView(button(WardenFeed.paired(this) ? "Warden ✓ – liitä uudelleen" : "Liitä Warden", new Runnable() {
             public void run() {
                 pairWarden();
             }
