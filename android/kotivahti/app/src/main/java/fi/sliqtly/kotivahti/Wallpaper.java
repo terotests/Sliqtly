@@ -146,7 +146,7 @@ final class Wallpaper {
             this.strong = strong;
             // the text panel is dark smoked glass (white text over a bright sky needs ≥ 4.5:1),
             // the tiles light frosted glass
-            tint.setColor(strong ? 0xB0081626 : 0x2EFFFFFF);
+            tint.setColor(strong ? 0xB0081626 : 0x50203A58); // tiles: blue-grey frost, white labels stay readable over snow
             edge.setStyle(Paint.Style.STROKE);
             edge.setStrokeWidth(Math.max(1.5f, r / 14));
         }

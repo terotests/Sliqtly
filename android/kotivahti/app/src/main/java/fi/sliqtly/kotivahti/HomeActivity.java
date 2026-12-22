@@ -128,10 +128,13 @@ public class HomeActivity extends Activity {
             wifiChip.setTextColor(Color.parseColor("#B8C7D9"));
             wifiChip.setPadding(dp(14), dp(8), dp(14), dp(8));
             wifiChip.setShadowLayer(dp(3), 0, dp(1), Color.argb(200, 0, 0, 0)); // readable on a bright sky
+            wifiChip.setTextColor(Color.WHITE);
+            wifiChip.setBackground(pill());
             wifiChip.setOnClickListener(v -> startActivity(new Intent(this, NetworkActivity.class)));
             // top left: the network, then a small brightness slider (the whole device, games too)
             LinearLayout bar = new LinearLayout(this);
             bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setPadding(dp(10), dp(8), 0, 0);
             bar.addView(wifiChip);
             if (Policy.owner(this)) bar.addView(brightness());
             root.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
@@ -396,17 +399,27 @@ public class HomeActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setGravity(Gravity.CENTER_VERTICAL);
         box.setPadding(dp(10), dp(2), dp(12), dp(2));
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(Color.argb(70, 8, 22, 38));
-        g.setCornerRadius(dp(20));
-        g.setStroke(dp(1), Color.argb(110, 255, 255, 255));
-        box.setBackground(g);
+        box.setBackground(pill());
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+        blp.setMargins(dp(8), 0, 0, 0);
+        box.setLayoutParams(blp);
         TextView sun = text("☀", 18);
         sun.setPadding(0, 0, dp(4), 0);
         sun.setShadowLayer(dp(2), 0, dp(1), Color.argb(170, 0, 0, 0));
         box.addView(sun);
         android.widget.SeekBar sb = new android.widget.SeekBar(this);
         sb.setMax(255 - MIN_LIGHT);
+        // a big round thumb for small fingers, a thicker track
+        GradientDrawable th = new GradientDrawable();
+        th.setShape(GradientDrawable.OVAL);
+        th.setColor(Color.WHITE);
+        th.setStroke(dp(2), Color.parseColor("#FFC93C"));
+        th.setSize(dp(28), dp(28));
+        sb.setThumb(th);
+        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#FFC93C")));
+        sb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.argb(160, 255, 255, 255)));
+        sb.setMinHeight(dp(6));
+        sb.setMaxHeight(dp(6));
         int now = 128;
         try { now = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS); } catch (Exception e) { /* the middle */ }
         sb.setProgress(Math.max(0, now - MIN_LIGHT));
@@ -434,8 +447,17 @@ public class HomeActivity extends Activity {
                 }
             }
         });
-        box.addView(sb, new LinearLayout.LayoutParams(dp(150), dp(40)));
+        box.addView(sb, new LinearLayout.LayoutParams(dp(170), dp(48)));
         return box;
+    }
+
+    /** the dark glass pill behind the network and the brightness */
+    private Drawable pill() {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Color.argb(150, 8, 22, 38));
+        g.setCornerRadius(dp(24));
+        g.setStroke(dp(1), Color.argb(120, 255, 255, 255));
+        return g;
     }
     private boolean locTried;
 
@@ -809,7 +831,7 @@ public class HomeActivity extends Activity {
         int side = tileDp * (small ? 42 : 52) / 100;
         t.addView(iv, new LinearLayout.LayoutParams(dp(side), dp(side)));
         TextView tv = text(label, tileDp >= 180 ? 20 : tileDp >= 150 ? 17 : small ? 13 : 15);
-        if (Wallpaper.active()) tv.setShadowLayer(dp(2), 0, dp(1), Color.argb(170, 0, 0, 0));
+        if (Wallpaper.active()) tv.setShadowLayer(dp(3), 0, dp(1), Color.argb(230, 0, 0, 0));
         tv.setMaxLines(2);
         tv.setLineSpacing(0, 0.92f);
         tv.setShadowLayer(dp(3), 0, dp(1), Color.parseColor("#80000000"));
