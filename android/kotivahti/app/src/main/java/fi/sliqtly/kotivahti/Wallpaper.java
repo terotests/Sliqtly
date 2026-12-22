@@ -144,7 +144,9 @@ final class Wallpaper {
             this.host = host;
             this.r = r;
             this.strong = strong;
-            tint.setColor(strong ? 0x3DFFFFFF : 0x2EFFFFFF);
+            // the text panel is dark smoked glass (white text over a bright sky needs ≥ 4.5:1),
+            // the tiles light frosted glass
+            tint.setColor(strong ? 0xB0081626 : 0x2EFFFFFF);
             edge.setStyle(Paint.Style.STROKE);
             edge.setStrokeWidth(Math.max(1.5f, r / 14));
         }
@@ -155,7 +157,7 @@ final class Wallpaper {
             clip.reset();
             clip.addRoundRect(box, r, r, android.graphics.Path.Direction.CW);
             sheen.setShader(new LinearGradient(0, b.top, 0, b.top + b.height() * 0.55f,
-                    0x40FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+                    strong ? 0x22FFFFFF : 0x40FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
             edge.setShader(new LinearGradient(0, b.top, 0, b.bottom,
                     0xB0FFFFFF, 0x30FFFFFF, Shader.TileMode.CLAMP));
         }
