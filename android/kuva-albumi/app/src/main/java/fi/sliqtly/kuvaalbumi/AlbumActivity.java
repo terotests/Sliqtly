@@ -104,8 +104,13 @@ public class AlbumActivity extends Activity {
         handle(i);
     }
 
-    /** "show on the map" from a photo */
+    /** "show on the map" from a photo; "slideshow" (adb: am start --ez slideshow true) starts the show */
     private void handle(Intent i) {
+        if (i != null && i.getBooleanExtra("slideshow", false) && mapView != null) {
+            i.removeExtra("slideshow");
+            slideshow();
+            return;
+        }
         String id = i == null ? null : i.getStringExtra(SHOW);
         if (id == null || mapView == null) return;
         for (Album.Photo p : album.photos) {
@@ -198,6 +203,13 @@ public class AlbumActivity extends Activity {
         TextView show = button("▶ Kuvashow", this::slideshow);
         show.setBackground(rounded(Color.parseColor("#3C9D5D")));
         bar.addView(show);
+        // a phone standing up: no room for the title, the buttons share the bar
+        if (getResources().getConfiguration().screenWidthDp < 520) {
+            title.setVisibility(View.GONE);
+            bar.setGravity(Gravity.CENTER);
+            bar.setPadding(dp(4), 0, dp(4), 0);
+            show.setText("▶ Show");
+        }
         setGridButtons();
         return bar;
     }
@@ -227,10 +239,11 @@ public class AlbumActivity extends Activity {
     }
 
     private TextView button(String s, Runnable r) {
-        TextView t = text(s, 18);
-        t.setPadding(dp(18), dp(10), dp(18), dp(10));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52));
-        lp.setMargins(dp(8), 0, 0, 0);
+        TextView t = text(s, 16);
+        t.setSingleLine(true);
+        t.setPadding(dp(14), 0, dp(14), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
+        lp.setMargins(dp(6), 0, 0, 0);
         t.setLayoutParams(lp);
         t.setOnClickListener(v -> r.run());
         return t;
