@@ -6,6 +6,13 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <!-- the private DNS check (setGlobalPrivateDnsModeSpecifiedHost) asks the host over the network -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- no network when a news, Warden or Teksti-TV tile is opened: Wi-Fi on and a saved
+         network in range joined (Net.java); scan results need the location permission -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- the family screen: calls and text messages to the family's numbers only
          (granted by Kotivahti itself as the Device Owner) -->
     <uses-permission android:name="android.permission.CALL_PHONE" />

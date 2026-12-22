@@ -196,6 +196,14 @@ final class Policy {
             }
         }
 
+        // Kotivahti itself: Wi-Fi scan results, to join a saved network in range when offline (Net)
+        try {
+            d.setPermissionGrantState(a, c.getPackageName(), Manifest.permission.ACCESS_FINE_LOCATION,
+                    DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+        } catch (Exception e) {
+            // older Kotivahti manifest: Android still joins saved networks by itself
+        }
+
         // Warden shows the nearest stops by the device's rough place
         try {
             d.setPermissionGrantState(a, "fi.sliqtly.warden", Manifest.permission.ACCESS_COARSE_LOCATION,
