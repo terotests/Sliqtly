@@ -13,8 +13,8 @@ android {
         applicationId "fi.sliqtly.kuvaalbumi"
         minSdk 29
         targetSdk 34
-        versionCode 2
-        versionName "1.1"
+        versionCode 3
+        versionName "1.2"
     }
 
     // One public key for every build, so `adb install -r` updates it.
