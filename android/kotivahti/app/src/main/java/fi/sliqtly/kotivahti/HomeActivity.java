@@ -116,6 +116,9 @@ public class HomeActivity extends Activity {
         root.removeAllViews();
         panel = null;
         ttImg = null;
+        // a landscape for the season behind the kiosk; the parent's view stays plain
+        android.graphics.drawable.Drawable wp = parent ? null : Wallpaper.get(this, 0, 0);
+        root.setBackground(wp);
         root.addView(parent ? parentView() : kioskView());
         int cs = !parent && panelSplit ? 44 : 96;
         root.addView(corner(), new FrameLayout.LayoutParams(dp(cs), dp(cs), Gravity.TOP | Gravity.END));
@@ -824,6 +827,12 @@ public class HomeActivity extends Activity {
                 openSettings(Settings.ACTION_SETTINGS);
             }
         }));
+        String credit = Wallpaper.credit(this);
+        if (credit != null) {
+            TextView cr = text("Taustakuva: " + credit, 13);
+            cr.setTextColor(Color.parseColor("#9FB3C8"));
+            col.addView(cr);
+        }
         col.addView(button(WardenFeed.paired(this) ? "Warden ✓ – liitä uudelleen" : "Liitä Warden", new Runnable() {
             public void run() {
                 pairWarden();
