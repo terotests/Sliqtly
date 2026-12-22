@@ -141,51 +141,112 @@ public class PhotosActivity extends Activity {
 
     // --- the grid ---
 
+    private static final String[] MONTHS = {"Tammikuu", "Helmikuu", "Maaliskuu", "Huhtikuu", "Toukokuu", "Kesäkuu",
+            "Heinäkuu", "Elokuu", "Syyskuu", "Lokakuu", "Marraskuu", "Joulukuu"};
+
+    /** a calm note card: camera state, or no pictures yet */
+    private TextView note(String s) {
+        TextView t = text(s, 18);
+        t.setGravity(Gravity.START);
+        t.setTextColor(Color.parseColor("#C9D6E4"));
+        t.setPadding(dp(18), dp(14), dp(18), dp(14));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.argb(60, 255, 255, 255));
+        bg.setCornerRadius(dp(16));
+        t.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(10), 0, 0);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
     private View grid() {
+        android.content.res.Configuration cf = getResources().getConfiguration();
+        boolean wide = cf.screenWidthDp > cf.screenHeightDp;
+        int pad = cf.screenWidthDp < 500 ? 12 : 20;
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(16), dp(20), dp(16), dp(20));
+        col.setPadding(dp(pad), dp(16), dp(pad), dp(24));
+
+        // top: a round back button, the title with the count, the camera button only when one is attached
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(button("← Koti", Color.TRANSPARENT, this::finish), new LinearLayout.LayoutParams(dp(150), dp(64)));
-        TextView title = text("Omat kuvat", 30);
-        top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        top.addView(round(Icon.LEFT, this::finish), new LinearLayout.LayoutParams(dp(52), dp(52)));
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setPadding(dp(14), 0, dp(8), 0);
+        TextView title = text("Omat kuvat", 26);
+        title.setGravity(Gravity.START);
+        title.setPadding(0, 0, 0, 0);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        head.addView(title);
+        TextView count = text(pics.isEmpty() ? "" : pics.size() == 1 ? "1 kuva" : pics.size() + " kuvaa", 15);
+        count.setGravity(Gravity.START);
+        count.setPadding(0, 0, 0, 0);
+        count.setTextColor(Color.parseColor("#9FB3C8"));
+        if (!pics.isEmpty()) head.addView(count);
+        top.addView(head, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (!Photos.drives(this).isEmpty()) {
-            top.addView(button("📷 Tuo kamerasta", GREEN, this::offerAlways), new LinearLayout.LayoutParams(dp(250), dp(64)));
+            View cam = button("📷 Tuo", GREEN, this::offerAlways);
+            cam.setPadding(dp(18), 0, dp(18), 0);
+            top.addView(cam, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52)));
         }
         col.addView(top);
-        if (Photos.storageAttached(this) && Photos.drives(this).isEmpty()) {
-            col.addView(text("Kamera löytyi, avataan…", 22));
-        }
+
+        if (Photos.storageAttached(this) && Photos.drives(this).isEmpty()) col.addView(note("📷 Kamera löytyi, avataan…"));
         String problem = Photos.problem(this);
         if (problem != null && Photos.drives(this).isEmpty()) {
-            col.addView(text("Kamera on kiinni, mutta tabletti ei saa sitä auki (" + problem + ").", 22));
+            col.addView(note("Kamera on kiinni, mutta laite ei saa sitä auki (" + problem + ")."));
         }
-        if (pics.isEmpty()) {
-            col.addView(text("Ei vielä kuvia. Kytke kamera tablettiin johdolla, niin kuvat tulevat tänne.", 22));
-        }
-        int cols = getResources().getConfiguration().screenWidthDp > getResources().getConfiguration().screenHeightDp ? 5 : 3;
-        int size = (getResources().getDisplayMetrics().widthPixels - dp(32)) / cols - dp(8);
-        GridLayout g = new GridLayout(this);
-        g.setColumnCount(cols);
+        if (pics.isEmpty()) col.addView(note("Ei vielä kuvia. Kytke kamera johdolla, niin kuvat tulevat tänne."));
+
+        // the pictures by month, newest first, square with round corners
+        int cols = wide ? 6 : cf.screenWidthDp < 500 ? 3 : 4;
+        int gap = dp(6);
+        int size = (getResources().getDisplayMetrics().widthPixels - dp(2 * pad) - gap * (cols - 1)) / cols;
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        int thisYear = cal.get(java.util.Calendar.YEAR);
+        String month = null;
+        LinearLayout row = null;
+        int inRow = 0;
         for (int i = 0; i < pics.size(); i++) {
+            cal.setTimeInMillis(pics.get(i).lastModified());
+            int y = cal.get(java.util.Calendar.YEAR);
+            String m = MONTHS[cal.get(java.util.Calendar.MONTH)] + (y == thisYear ? "" : " " + y);
+            if (!m.equals(month)) {
+                month = m;
+                TextView h = text(m, 17);
+                h.setGravity(Gravity.START);
+                h.setTextColor(Color.parseColor("#B8C7D9"));
+                h.setPadding(dp(2), dp(18), 0, dp(8));
+                col.addView(h);
+                row = null;
+            }
+            if (row == null || inRow == cols) {
+                row = new LinearLayout(this);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, size);
+                rl.setMargins(0, 0, 0, gap);
+                col.addView(row, rl);
+                inRow = 0;
+            }
             final int at = i;
             ImageView iv = new ImageView(this);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setBackgroundColor(CARD);
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = size;
-            lp.height = size * 3 / 4;
-            lp.setMargins(dp(4), dp(4), dp(4), dp(4));
-            iv.setLayoutParams(lp);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(CARD);
+            bg.setCornerRadius(dp(12));
+            iv.setBackground(bg);
+            iv.setClipToOutline(true);
             iv.setOnClickListener(v -> {
                 open = at;
                 show();
             });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+            if (inRow > 0) lp.setMargins(gap, 0, 0, 0);
+            row.addView(iv, lp);
+            inRow++;
             load(iv, pics.get(i), size, true);
-            g.addView(iv);
         }
-        col.addView(g);
         ScrollView s = new ScrollView(this);
         s.addView(col);
         return s;
@@ -378,10 +439,11 @@ public class PhotosActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(16), dp(20), dp(16), dp(8));
-        top.addView(button("Peruuta", Color.TRANSPARENT, () -> { picking = null; show(); }), new LinearLayout.LayoutParams(dp(150), dp(64)));
+        top.addView(button("Peruuta", Color.TRANSPARENT, () -> { picking = null; show(); }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(56)));
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1)); // the green button already tells the count
         final Button go = button("", GREEN, this::bringChosen);
-        top.addView(go, new LinearLayout.LayoutParams(dp(230), dp(64)));
+        go.setPadding(dp(22), 0, dp(22), 0);
+        top.addView(go, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(56)));
         col.addView(top);
         final Runnable count = () -> {
             go.setText("Tuo " + chosen.size() + (chosen.size() == 1 ? " kuva" : " kuvaa"));
@@ -392,20 +454,22 @@ public class PhotosActivity extends Activity {
 
         LinearLayout quick = new LinearLayout(this);
         quick.setGravity(Gravity.CENTER);
+        // two equal buttons across the width: fits a phone, not too long on a tablet
+        if (getResources().getConfiguration().screenWidthDp > 600) quick.setPadding(dp(120), 0, dp(120), dp(8)); else
         quick.setPadding(dp(16), 0, dp(16), dp(8));
         final List<Runnable> paints = new java.util.ArrayList<>();
         quick.addView(button("Valitse kaikki", CARD, () -> {
             for (Photos.Cam k : picking) chosen.add(k.file.getPath());
             for (Runnable r : paints) r.run();
             count.run();
-        }), new LinearLayout.LayoutParams(dp(220), dp(56)));
+        }), new LinearLayout.LayoutParams(0, dp(52), 1));
         View gap = new View(this);
         quick.addView(gap, new LinearLayout.LayoutParams(dp(16), 1));
         quick.addView(button("Poista valinnat", CARD, () -> {
             chosen.clear();
             for (Runnable r : paints) r.run();
             count.run();
-        }), new LinearLayout.LayoutParams(dp(220), dp(56)));
+        }), new LinearLayout.LayoutParams(0, dp(52), 1));
         col.addView(quick);
 
         int cols = getResources().getConfiguration().screenWidthDp > getResources().getConfiguration().screenHeightDp ? 5 : 3;

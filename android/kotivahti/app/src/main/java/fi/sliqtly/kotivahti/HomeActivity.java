@@ -116,6 +116,9 @@ public class HomeActivity extends Activity {
         root.removeAllViews();
         panel = null;
         ttImg = null;
+        // a landscape for the season behind the kiosk; the parent's view stays plain
+        android.graphics.drawable.Drawable wp = parent ? null : Wallpaper.get(this, 0, 0);
+        root.setBackground(wp);
         root.addView(parent ? parentView() : kioskView());
         int cs = !parent && panelSplit ? 44 : 96;
         root.addView(corner(), new FrameLayout.LayoutParams(dp(cs), dp(cs), Gravity.TOP | Gravity.END));
@@ -124,8 +127,17 @@ public class HomeActivity extends Activity {
             wifiChip = text("", 14);
             wifiChip.setTextColor(Color.parseColor("#B8C7D9"));
             wifiChip.setPadding(dp(14), dp(8), dp(14), dp(8));
+            wifiChip.setShadowLayer(dp(3), 0, dp(1), Color.argb(200, 0, 0, 0)); // readable on a bright sky
+            wifiChip.setTextColor(Color.WHITE);
+            wifiChip.setBackground(pill());
             wifiChip.setOnClickListener(v -> startActivity(new Intent(this, NetworkActivity.class)));
-            root.addView(wifiChip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+            // top left: the network, then a small brightness slider (the whole device, games too)
+            LinearLayout bar = new LinearLayout(this);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setPadding(dp(10), dp(8), 0, 0);
+            bar.addView(wifiChip);
+            if (Policy.owner(this)) bar.addView(brightness());
+            root.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
             showWifi();
         }
         if (!Pin.isSet(this) && !asking) askNewPin(false);
@@ -194,8 +206,8 @@ public class HomeActivity extends Activity {
                 new int[]{Color.parseColor("#2A3F57"), Color.parseColor("#1A2738")});
         pb.setCornerRadius(dp(24));
         pb.setStroke(dp(1), Color.parseColor("#3E5C7C"));
-        panel.setBackground(pb);
-        panel.setElevation(dp(8));
+        panel.setBackground(Wallpaper.active() ? Wallpaper.glass(panel, dp(24), true) : pb);
+        panel.setElevation(Wallpaper.active() ? 0 : dp(8)); // a shadow shows through glass as a dark rim
         // a tap opens the whole week with times and places
         panel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -378,6 +390,75 @@ public class HomeActivity extends Activity {
 
     /** the clock turns each minute */
     private TextView wifiChip;
+
+    /** the lowest brightness the slider gives: the screen never goes dark for a child */
+    private static final int MIN_LIGHT = 25;
+
+    /** ☀ and a short slider; moving it turns automatic brightness off and sets the device's level */
+    private View brightness() {
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(dp(10), dp(2), dp(12), dp(2));
+        box.setBackground(pill());
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+        blp.setMargins(dp(8), 0, 0, 0);
+        box.setLayoutParams(blp);
+        TextView sun = text("☀", 18);
+        sun.setPadding(0, 0, dp(4), 0);
+        sun.setShadowLayer(dp(2), 0, dp(1), Color.argb(170, 0, 0, 0));
+        box.addView(sun);
+        android.widget.SeekBar sb = new android.widget.SeekBar(this);
+        sb.setMax(255 - MIN_LIGHT);
+        // a big round thumb for small fingers, a thicker track
+        GradientDrawable th = new GradientDrawable();
+        th.setShape(GradientDrawable.OVAL);
+        th.setColor(Color.WHITE);
+        th.setStroke(dp(2), Color.parseColor("#FFC93C"));
+        th.setSize(dp(28), dp(28));
+        sb.setThumb(th);
+        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#FFC93C")));
+        sb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.argb(160, 255, 255, 255)));
+        sb.setMinHeight(dp(6));
+        sb.setMaxHeight(dp(6));
+        int now = 128;
+        try { now = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS); } catch (Exception e) { /* the middle */ }
+        sb.setProgress(Math.max(0, now - MIN_LIGHT));
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar b, int v, boolean user) {
+                if (!user) return;
+                // this window at once, the device setting for the other apps
+                android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = (v + MIN_LIGHT) / 255f;
+                getWindow().setAttributes(lp);
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            public void onStopTrackingTouch(android.widget.SeekBar b) {
+                try {
+                    android.app.admin.DevicePolicyManager d = Policy.dpm(HomeActivity.this);
+                    d.setSystemSetting(Policy.admin(HomeActivity.this), Settings.System.SCREEN_BRIGHTNESS_MODE,
+                            String.valueOf(Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL));
+                    d.setSystemSetting(Policy.admin(HomeActivity.this), Settings.System.SCREEN_BRIGHTNESS,
+                            String.valueOf(b.getProgress() + MIN_LIGHT));
+                    android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                    getWindow().setAttributes(lp); // the device level holds now
+                } catch (Exception e) {
+                    // not the owner here: the window keeps its own level
+                }
+            }
+        });
+        box.addView(sb, new LinearLayout.LayoutParams(dp(170), dp(48)));
+        return box;
+    }
+
+    /** the dark glass pill behind the network and the brightness */
+    private Drawable pill() {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Color.argb(150, 8, 22, 38));
+        g.setCornerRadius(dp(24));
+        g.setStroke(dp(1), Color.argb(120, 255, 255, 255));
+        return g;
+    }
     private boolean locTried;
 
     private void showWifi() {
@@ -729,7 +810,7 @@ public class HomeActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         int pad = tileDp / 10;
         t.setPadding(dp(pad), dp(pad), dp(pad), dp(pad));
-        t.setBackground(buttonFace());
+        t.setBackground(Wallpaper.active() ? Wallpaper.glass(t, dp(28), false) : buttonFace());
         t.setElevation(dp(10));
         t.setClickable(true);
         t.setOnTouchListener(new View.OnTouchListener() {
@@ -750,6 +831,7 @@ public class HomeActivity extends Activity {
         int side = tileDp * (small ? 42 : 52) / 100;
         t.addView(iv, new LinearLayout.LayoutParams(dp(side), dp(side)));
         TextView tv = text(label, tileDp >= 180 ? 20 : tileDp >= 150 ? 17 : small ? 13 : 15);
+        if (Wallpaper.active()) tv.setShadowLayer(dp(3), 0, dp(1), Color.argb(230, 0, 0, 0));
         tv.setMaxLines(2);
         tv.setLineSpacing(0, 0.92f);
         tv.setShadowLayer(dp(3), 0, dp(1), Color.parseColor("#80000000"));
@@ -824,6 +906,12 @@ public class HomeActivity extends Activity {
                 openSettings(Settings.ACTION_SETTINGS);
             }
         }));
+        String credit = Wallpaper.credit(this);
+        if (credit != null) {
+            TextView cr = text("Taustakuva: " + credit, 13);
+            cr.setTextColor(Color.parseColor("#9FB3C8"));
+            col.addView(cr);
+        }
         col.addView(button(WardenFeed.paired(this) ? "Warden ✓ – liitä uudelleen" : "Liitä Warden", new Runnable() {
             public void run() {
                 pairWarden();
