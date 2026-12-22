@@ -119,6 +119,15 @@ public class HomeActivity extends Activity {
         root.addView(parent ? parentView() : kioskView());
         int cs = !parent && panelSplit ? 44 : 96;
         root.addView(corner(), new FrameLayout.LayoutParams(dp(cs), dp(cs), Gravity.TOP | Gravity.END));
+        if (!parent) {
+            // the network, top left: a tap opens the network page (pick another one)
+            wifiChip = text("", 14);
+            wifiChip.setTextColor(Color.parseColor("#B8C7D9"));
+            wifiChip.setPadding(dp(14), dp(8), dp(14), dp(8));
+            wifiChip.setOnClickListener(v -> startActivity(new Intent(this, NetworkActivity.class)));
+            root.addView(wifiChip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+            showWifi();
+        }
         if (!Pin.isSet(this) && !asking) askNewPin(false);
     }
 
@@ -368,8 +377,17 @@ public class HomeActivity extends Activity {
     };
 
     /** the clock turns each minute */
+    private TextView wifiChip;
+
+    private void showWifi() {
+        if (wifiChip == null) return;
+        String ssid = Net.current(this);
+        wifiChip.setText(Net.online(this) ? "📶 " + (ssid.isEmpty() ? "Verkossa" : ssid) : "📶 Ei verkkoa");
+    }
+
     private final Runnable clock = new Runnable() {
         public void run() {
+            showWifi();
             if (panel != null) fillPanel(WardenFeed.paired(HomeActivity.this) ? WardenFeed.cached(HomeActivity.this) : null);
             handler.postDelayed(this, 60000 - System.currentTimeMillis() % 60000 + 50);
         }

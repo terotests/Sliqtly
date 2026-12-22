@@ -44,7 +44,11 @@ final class Net {
         final int bars;
         final boolean known;
         final int id; // the saved network's id, or -1
-        Near(String ssid, int bars, boolean known, int id) { this.ssid = ssid; this.bars = bars; this.known = known; this.id = id; }
+        final boolean open; // no password
+        final boolean sae; // WPA3 only
+        Near(String ssid, int bars, boolean known, int id, boolean open, boolean sae) {
+            this.ssid = ssid; this.bars = bars; this.known = known; this.id = id; this.open = open; this.sae = sae;
+        }
     }
 
     static WifiManager wifi(Context c) {
@@ -92,22 +96,51 @@ final class Net {
             List<WifiConfiguration> conf = wm.getConfiguredNetworks();
             if (conf != null) for (WifiConfiguration w : conf)
                 if (w.SSID != null) saved.put(w.SSID.replace("\"", ""), w.networkId);
-            Map<String, Integer> best = new HashMap<>();
+            Map<String, ScanResult> best = new HashMap<>();
             List<ScanResult> scan = wm.getScanResults();
             if (scan != null) for (ScanResult r : scan) {
                 if (r.SSID == null || r.SSID.isEmpty()) continue;
-                Integer was = best.get(r.SSID);
-                if (was == null || r.level > was) best.put(r.SSID, r.level);
+                ScanResult was = best.get(r.SSID);
+                if (was == null || r.level > was.level) best.put(r.SSID, r);
             }
-            for (Map.Entry<String, Integer> e : best.entrySet()) {
+            for (Map.Entry<String, ScanResult> e : best.entrySet()) {
                 Integer id = saved.get(e.getKey());
-                out.add(new Near(e.getKey(), WifiManager.calculateSignalLevel(e.getValue(), 5), id != null, id == null ? -1 : id));
+                String cap = e.getValue().capabilities == null ? "" : e.getValue().capabilities;
+                boolean open = !cap.contains("WPA") && !cap.contains("WEP") && !cap.contains("SAE") && !cap.contains("EAP") && !cap.contains("OWE");
+                boolean sae = cap.contains("SAE") && !cap.contains("PSK");
+                out.add(new Near(e.getKey(), WifiManager.calculateSignalLevel(e.getValue().level, 5), id != null, id == null ? -1 : id, open, sae));
             }
         } catch (SecurityException e) {
             return out;
         }
-        out.sort((a, b) -> a.known != b.known ? (a.known ? -1 : 1) : Integer.compare(b.bars, a.bars));
+        // saved ones first, then open ones, then the rest; strongest first in each
+        out.sort((a, b) -> rank(a) != rank(b) ? Integer.compare(rank(a), rank(b)) : Integer.compare(b.bars, a.bars));
         return out;
+    }
+
+    static int rank(Near n) {
+        return n.known ? 0 : n.open ? 1 : 2;
+    }
+
+    /** saves a new network (open, or with its password) and joins it; false if Android refused */
+    @SuppressWarnings("deprecation")
+    static boolean add(Context c, Near n, String password) {
+        WifiManager wm = wifi(c);
+        if (wm == null || n.sae) return false; // WPA3-only: Settings handles those
+        try {
+            WifiConfiguration w = new WifiConfiguration();
+            w.SSID = "\"" + n.ssid + "\"";
+            if (n.open) {
+                w.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE);
+            } else {
+                w.preSharedKey = "\"" + password + "\"";
+                w.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.WPA_PSK);
+            }
+            int id = wm.addNetwork(w);
+            return id >= 0 && wm.enableNetwork(id, true);
+        } catch (SecurityException e) {
+            return false;
+        }
     }
 
     /** joins a saved network */

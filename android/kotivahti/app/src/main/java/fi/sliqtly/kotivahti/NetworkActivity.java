@@ -95,21 +95,33 @@ public class NetworkActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(list);
         col.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        TextView note = text("Uuden verkon voi lisätä vain aikuinen (vanhemman tila → Asetukset).", 16, DIM);
+        TextView note = text("Uuteen verkkoon liittyminen kysyy vanhemman PIN-koodin.", 16, DIM);
         note.setPadding(dp(8), dp(12), dp(8), 0);
         col.addView(note);
         setContentView(col);
     }
 
+    /** opened for a tile (it opens once online) or from home, to pick another network */
+    private boolean forTile() {
+        return getIntent().getParcelableExtra(NEXT) != null;
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
-        if (Net.online(this)) {
+        if (forTile() && Net.online(this)) {
             online();
             return;
         }
+        if (Net.online(this)) {
+            String ssid = Net.current(this);
+            status.setText(ssid.isEmpty() ? "Verkko toimii." : "Yhdistetty: " + ssid + ". Voit valita toisen verkon.");
+            tried = true; // online already: no joining by itself
+        }
         registerReceiver(scanned, new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION));
-        try { cm.registerDefaultNetworkCallback(cb); } catch (Exception e) { /* the scan list still shows */ }
+        if (forTile()) {
+            try { cm.registerDefaultNetworkCallback(cb); } catch (Exception e) { /* the scan list still shows */ }
+        }
         main.post(rescan);
         show();
         main.postDelayed(() -> {
@@ -142,7 +154,15 @@ public class NetworkActivity extends Activity {
         }
         list.removeAllViews();
         if (near.isEmpty()) list.addView(text("Wi-Fi-verkkoja ei löydy vielä…", 18, DIM));
+        int group = -1;
         for (final Net.Near n : near) {
+            if (Net.rank(n) != group) {
+                group = Net.rank(n);
+                TextView h = text(group == 0 ? "Tutut verkot" : group == 1 ? "Avoimet verkot" : "Muut verkot (salasana)", 16, DIM);
+                h.setGravity(Gravity.START);
+                h.setPadding(dp(8), dp(14), 0, dp(4));
+                list.addView(h);
+            }
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(16), dp(14), dp(16), dp(14));
@@ -151,7 +171,7 @@ public class NetworkActivity extends Activity {
             g.setCornerRadius(dp(14));
             row.setBackground(g);
             row.addView(text(bars(n.bars), 20, n.known ? INK : DIM), new LinearLayout.LayoutParams(dp(70), ViewGroup.LayoutParams.WRAP_CONTENT));
-            TextView name = text(n.ssid, 20, n.known ? INK : DIM);
+            TextView name = text((n.open || n.known ? "" : "🔒 ") + n.ssid, 20, n.known ? INK : DIM);
             name.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             if (n.known) {
@@ -167,11 +187,45 @@ public class NetworkActivity extends Activity {
                     Net.join(this, n);
                     status.setText("Yhdistetään verkkoon " + n.ssid + "…");
                 });
+            } else {
+                // a new network: the parent's PIN first (a child would join any open network)
+                row.setOnClickListener(v -> askPin(() -> addNew(n)));
             }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, dp(4), 0, dp(4));
             list.addView(row, lp);
         }
+    }
+
+    private void askPin(final Runnable then) {
+        final android.widget.EditText in = new android.widget.EditText(this);
+        in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        in.setHint("PIN");
+        new android.app.AlertDialog.Builder(this).setTitle("Uusi verkko: vanhemman PIN").setView(in)
+                .setPositiveButton("OK", (d, w) -> {
+                    if (Pin.lockedFor(this) <= 0 && Pin.check(this, in.getText().toString())) then.run();
+                    else status.setText("Väärä PIN.");
+                })
+                .setNegativeButton("Peruuta", null).show();
+    }
+
+    /** a new network: open joins at once, others ask the password */
+    private void addNew(final Net.Near n) {
+        if (n.open) {
+            status.setText(Net.add(this, n, null) ? "Yhdistetään verkkoon " + n.ssid + "…" : "Verkkoon " + n.ssid + " ei voitu liittyä.");
+            return;
+        }
+        if (n.sae) {
+            status.setText(n.ssid + " vaatii WPA3:n: lisää se vanhemman tilassa (Wi-Fi-verkot).");
+            return;
+        }
+        final android.widget.EditText in = new android.widget.EditText(this);
+        in.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        in.setHint("Salasana");
+        new android.app.AlertDialog.Builder(this).setTitle(n.ssid).setView(in)
+                .setPositiveButton("Yhdistä", (d, w) -> status.setText(Net.add(this, n, in.getText().toString())
+                        ? "Yhdistetään verkkoon " + n.ssid + "…" : "Verkkoon " + n.ssid + " ei voitu liittyä."))
+                .setNegativeButton("Peruuta", null).show();
     }
 
     /** online: the tile asked for opens, this page closes */
