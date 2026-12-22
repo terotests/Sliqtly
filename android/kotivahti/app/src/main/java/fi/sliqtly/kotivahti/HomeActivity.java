@@ -378,11 +378,20 @@ public class HomeActivity extends Activity {
 
     /** the clock turns each minute */
     private TextView wifiChip;
+    private boolean locTried;
 
     private void showWifi() {
         if (wifiChip == null) return;
+        if (!Net.online(this)) { wifiChip.setText("📶 Ei verkkoa"); return; }
+        if (Net.cellular(this)) { wifiChip.setText("📶 Mobiilidata"); return; }
         String ssid = Net.current(this);
-        wifiChip.setText(Net.online(this) ? "📶 " + (ssid.isEmpty() ? "Verkossa" : ssid) : "📶 Ei verkkoa");
+        if (ssid.isEmpty() && !locTried) {
+            // Android hides the Wi-Fi name while location is off
+            locTried = true;
+            Net.locationOn(this);
+            ssid = Net.current(this);
+        }
+        wifiChip.setText("📶 " + (ssid.isEmpty() ? "Wi-Fi" : ssid));
     }
 
     private final Runnable clock = new Runnable() {

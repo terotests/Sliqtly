@@ -32,6 +32,13 @@ final class Net {
                 && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
 
+    /** true when the internet goes over mobile data */
+    static boolean cellular(Context c) {
+        ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
+        NetworkCapabilities nc = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+        return nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+    }
+
     /** opens next now when online, otherwise the network page, which opens it once online */
     static void then(Activity a, Intent next) {
         if (online(a)) a.startActivity(next);
