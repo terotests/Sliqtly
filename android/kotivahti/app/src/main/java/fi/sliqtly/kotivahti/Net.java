@@ -56,11 +56,28 @@ final class Net {
     static void wake(Context c) {
         WifiManager wm = wifi(c);
         if (wm == null) return;
+        locationOn(c);
         try {
             if (!wm.isWifiEnabled()) wm.setWifiEnabled(true);
             wm.startScan();
         } catch (SecurityException e) {
             // not the owner: Android's own Wi-Fi settings are the way
+        }
+    }
+
+    /**
+     * Android shows Wi-Fi scan results to apps only while location is on;
+     * the Device Owner may turn it on (DevicePolicyManager.setLocationEnabled, Android 11+)
+     */
+    static void locationOn(Context c) {
+        try {
+            android.location.LocationManager lm = c.getSystemService(android.location.LocationManager.class);
+            if (lm != null && lm.isLocationEnabled()) return;
+            android.app.admin.DevicePolicyManager d = Policy.dpm(c);
+            d.getClass().getMethod("setLocationEnabled", android.content.ComponentName.class, boolean.class)
+                    .invoke(d, Policy.admin(c), true);
+        } catch (Exception e) {
+            // Android 10 or not the owner: the saved networks still join by themselves
         }
     }
 
