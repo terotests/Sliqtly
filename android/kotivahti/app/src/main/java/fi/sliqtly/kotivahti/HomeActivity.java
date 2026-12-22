@@ -290,7 +290,7 @@ public class HomeActivity extends Activity {
             t.setPadding(0, dp(6), 0, dp(6));
             t.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    Net.then(HomeActivity.this, () -> startActivity(new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, 100)));
+                    Net.then(HomeActivity.this, new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, 100));
                 }
             });
             ttImg.addView(t);
@@ -305,7 +305,7 @@ public class HomeActivity extends Activity {
             t.setPadding(0, dp(5), 0, dp(5));
             t.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    Net.then(HomeActivity.this, () -> startActivity(new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, h.page)));
+                    Net.then(HomeActivity.this, new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, h.page));
                 }
             });
             ttImg.addView(t);
@@ -461,7 +461,7 @@ public class HomeActivity extends Activity {
             // a tap on the weather opens the hours and the week
             weather.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    Net.then(HomeActivity.this, () -> startActivity(new Intent(HomeActivity.this, WeatherActivity.class)));
+                    Net.then(HomeActivity.this, new Intent(HomeActivity.this, WeatherActivity.class));
                 }
             });
             weather.addView(left("Sää ›", 14, "#8FC1FF"));
@@ -655,7 +655,7 @@ public class HomeActivity extends Activity {
         View t = tileView(getDrawable(icon), label);
         t.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                Net.then(HomeActivity.this, () -> startActivity(new Intent(HomeActivity.this, NewsActivity.class).putExtra(NewsActivity.EXTRA_URL, url)));
+                Net.then(HomeActivity.this, new Intent(HomeActivity.this, NewsActivity.class).putExtra(NewsActivity.EXTRA_URL, url));
             }
         });
         return t;
@@ -680,9 +680,9 @@ public class HomeActivity extends Activity {
         View t = tileView(icon, label);
         t.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                final Runnable go = () -> startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                Intent go = launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 if (NEEDS_NET.contains(pkg)) Net.then(HomeActivity.this, go); // Warden is a dark page without the network
-                else go.run();
+                else startActivity(go);
             }
         });
         return t;

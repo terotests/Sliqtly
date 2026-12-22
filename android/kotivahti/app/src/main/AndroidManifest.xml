@@ -92,6 +92,11 @@
             android:exported="false"
             android:lockTaskMode="if_whitelisted" />
 
+        <activity
+            android:name=".NetworkActivity"
+            android:exported="false"
+            android:lockTaskMode="if_whitelisted" />
+
         <!-- Device Owner: adb shell dpm set-device-owner fi.sliqtly.kotivahti/.Admin -->
         <receiver
             android:name=".Admin"

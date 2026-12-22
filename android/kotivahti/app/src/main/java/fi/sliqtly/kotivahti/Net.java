@@ -1,33 +1,28 @@
 package fi.sliqtly.kotivahti;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
-import android.graphics.Color;
+import android.content.Intent;
 import android.net.ConnectivityManager;
-import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiManager;
-import android.os.Handler;
-import android.os.Looper;
-import android.view.Gravity;
-import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Tiles that need the network (HS, Lasten uutiset, Warden, Teksti-TV, the
- * weather) open only when the tablet is online. Without a connection the
- * tablet turns Wi-Fi on and joins a saved network that is in range (as the
- * Device Owner it may), and says so plainly instead of opening a dark or
- * empty screen.
+ * weather) open only when the device is online. Without a connection the
+ * network page (NetworkActivity) opens instead: Wi-Fi on, the networks in
+ * range listed with the saved ones first, the strongest saved one joined (as
+ * the Device Owner Kotivahti may), and the tile opened once it works.
  */
 final class Net {
     private Net() {}
-
-    private static final long WAIT_MS = 20000;
 
     static boolean online(Context c) {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
@@ -37,76 +32,88 @@ final class Net {
                 && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
 
-    /** runs go at once when online; otherwise looks for a known network first */
-    static void then(final Activity a, final Runnable go) {
-        if (online(a)) {
-            go.run();
-            return;
-        }
-        final Handler main = new Handler(Looper.getMainLooper());
-        final TextView msg = new TextView(a);
-        msg.setTextSize(20);
-        msg.setTextColor(Color.parseColor("#1B2B3C"));
-        msg.setGravity(Gravity.CENTER);
-        msg.setPadding(48, 48, 48, 24);
-        msg.setText("Ei verkkoyhteyttä.\nEtsitään tuttua verkkoa…");
-        final AlertDialog d = new AlertDialog.Builder(a).setTitle("Verkko").setView(msg)
-                .setNegativeButton("Takaisin", null).create();
-        final ConnectivityManager cm = a.getSystemService(ConnectivityManager.class);
-        final boolean[] done = {false};
-        final ConnectivityManager.NetworkCallback cb = new ConnectivityManager.NetworkCallback() {
-            @Override
-            public void onCapabilitiesChanged(Network n, NetworkCapabilities nc) {
-                if (!nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return;
-                main.post(() -> {
-                    if (done[0]) return;
-                    done[0] = true;
-                    d.dismiss();
-                    if (!a.isFinishing()) go.run();
-                });
-            }
-        };
-        final Runnable giveUp = () -> {
-            if (done[0]) return;
-            msg.setText("Ei verkkoyhteyttä.\nLähellä ei ole tuttua verkkoa. Pyydä aikuista yhdistämään tabletti verkkoon.");
-        };
-        d.setOnDismissListener(x -> {
-            done[0] = true;
-            main.removeCallbacks(giveUp);
-            try { cm.unregisterNetworkCallback(cb); } catch (Exception e) { /* not registered */ }
-        });
-        d.show();
-        try { cm.registerDefaultNetworkCallback(cb); } catch (Exception e) { /* no callback: the timeout tells */ }
-        join(a);
-        main.postDelayed(() -> join(a), 6000); // the scan has results by now
-        main.postDelayed(giveUp, WAIT_MS);
+    /** opens next now when online, otherwise the network page, which opens it once online */
+    static void then(Activity a, Intent next) {
+        if (online(a)) a.startActivity(next);
+        else a.startActivity(new Intent(a, NetworkActivity.class).putExtra(NetworkActivity.NEXT, next));
     }
 
-    /** Wi-Fi on, and a saved network that is in range picked (Android also joins one by itself) */
+    /** a network in range: its name, the best signal (0-4) and whether it is saved */
+    static final class Near {
+        final String ssid;
+        final int bars;
+        final boolean known;
+        final int id; // the saved network's id, or -1
+        Near(String ssid, int bars, boolean known, int id) { this.ssid = ssid; this.bars = bars; this.known = known; this.id = id; }
+    }
+
+    static WifiManager wifi(Context c) {
+        return c.getApplicationContext().getSystemService(WifiManager.class);
+    }
+
+    /** Wi-Fi on (allowed for the Device Owner) and a fresh scan asked */
     @SuppressWarnings("deprecation")
-    private static void join(Context c) {
-        WifiManager wm = c.getApplicationContext().getSystemService(WifiManager.class);
+    static void wake(Context c) {
+        WifiManager wm = wifi(c);
         if (wm == null) return;
         try {
-            if (!wm.isWifiEnabled()) wm.setWifiEnabled(true); // allowed for the Device Owner
+            if (!wm.isWifiEnabled()) wm.setWifiEnabled(true);
             wm.startScan();
-            List<ScanResult> near = wm.getScanResults();
-            List<WifiConfiguration> saved = wm.getConfiguredNetworks();
-            if (near == null || saved == null) return;
-            WifiConfiguration best = null;
-            int level = Integer.MIN_VALUE;
-            for (WifiConfiguration w : saved) {
-                String ssid = w.SSID == null ? "" : w.SSID.replace("\"", "");
-                for (ScanResult r : near) {
-                    if (ssid.equals(r.SSID) && r.level > level) {
-                        best = w;
-                        level = r.level;
-                    }
-                }
-            }
-            if (best != null) wm.enableNetwork(best.networkId, true);
         } catch (SecurityException e) {
-            // no location permission yet: Android's own auto-join still works once Wi-Fi is on
+            // not the owner: Android's own Wi-Fi settings are the way
+        }
+    }
+
+    /** the networks in range: saved ones first, then by signal */
+    @SuppressWarnings("deprecation")
+    static List<Near> near(Context c) {
+        List<Near> out = new ArrayList<>();
+        WifiManager wm = wifi(c);
+        if (wm == null) return out;
+        try {
+            Map<String, Integer> saved = new HashMap<>();
+            List<WifiConfiguration> conf = wm.getConfiguredNetworks();
+            if (conf != null) for (WifiConfiguration w : conf)
+                if (w.SSID != null) saved.put(w.SSID.replace("\"", ""), w.networkId);
+            Map<String, Integer> best = new HashMap<>();
+            List<ScanResult> scan = wm.getScanResults();
+            if (scan != null) for (ScanResult r : scan) {
+                if (r.SSID == null || r.SSID.isEmpty()) continue;
+                Integer was = best.get(r.SSID);
+                if (was == null || r.level > was) best.put(r.SSID, r.level);
+            }
+            for (Map.Entry<String, Integer> e : best.entrySet()) {
+                Integer id = saved.get(e.getKey());
+                out.add(new Near(e.getKey(), WifiManager.calculateSignalLevel(e.getValue(), 5), id != null, id == null ? -1 : id));
+            }
+        } catch (SecurityException e) {
+            return out;
+        }
+        out.sort((a, b) -> a.known != b.known ? (a.known ? -1 : 1) : Integer.compare(b.bars, a.bars));
+        return out;
+    }
+
+    /** joins a saved network */
+    @SuppressWarnings("deprecation")
+    static boolean join(Context c, Near n) {
+        WifiManager wm = wifi(c);
+        if (wm == null || n.id < 0) return false;
+        try {
+            return wm.enableNetwork(n.id, true);
+        } catch (SecurityException e) {
+            return false;
+        }
+    }
+
+    /** the network now joined (Wi-Fi), or "" */
+    @SuppressWarnings("deprecation")
+    static String current(Context c) {
+        WifiManager wm = wifi(c);
+        try {
+            String s = wm == null || wm.getConnectionInfo() == null ? "" : wm.getConnectionInfo().getSSID();
+            return s == null || s.contains("unknown ssid") ? "" : s.replace("\"", "");
+        } catch (SecurityException e) {
+            return "";
         }
     }
 }
