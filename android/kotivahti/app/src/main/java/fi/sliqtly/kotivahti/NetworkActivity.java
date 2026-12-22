@@ -77,10 +77,15 @@ public class NetworkActivity extends Activity {
         col.setPadding(dp(16), dp(20), dp(16), dp(16));
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(button("← Takaisin", CARD, this::finish), new LinearLayout.LayoutParams(dp(170), dp(64)));
+        Button back = button("← Takaisin", CARD, this::finish);
+        back.setPadding(dp(20), 0, dp(20), 0);
+        top.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(64)));
+        // the title beside the button, from the left: fits a narrow phone too
         TextView title = text("Verkko", 28, INK);
+        title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        title.setSingleLine(true);
+        title.setPadding(dp(20), 0, 0, 0);
         top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        top.addView(new View(this), new LinearLayout.LayoutParams(dp(170), 1));
         col.addView(top);
         status = text("Ei verkkoyhteyttä. Etsitään tuttua verkkoa…", 22, INK);
         status.setPadding(dp(8), dp(24), dp(8), dp(16));
