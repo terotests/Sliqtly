@@ -119,6 +119,15 @@ public class HomeActivity extends Activity {
         root.addView(parent ? parentView() : kioskView());
         int cs = !parent && panelSplit ? 44 : 96;
         root.addView(corner(), new FrameLayout.LayoutParams(dp(cs), dp(cs), Gravity.TOP | Gravity.END));
+        if (!parent) {
+            // the network, top left: a tap opens the network page (pick another one)
+            wifiChip = text("", 14);
+            wifiChip.setTextColor(Color.parseColor("#B8C7D9"));
+            wifiChip.setPadding(dp(14), dp(8), dp(14), dp(8));
+            wifiChip.setOnClickListener(v -> startActivity(new Intent(this, NetworkActivity.class)));
+            root.addView(wifiChip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+            showWifi();
+        }
         if (!Pin.isSet(this) && !asking) askNewPin(false);
     }
 
@@ -290,7 +299,7 @@ public class HomeActivity extends Activity {
             t.setPadding(0, dp(6), 0, dp(6));
             t.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    startActivity(new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, 100));
+                    Net.then(HomeActivity.this, new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, 100));
                 }
             });
             ttImg.addView(t);
@@ -305,7 +314,7 @@ public class HomeActivity extends Activity {
             t.setPadding(0, dp(5), 0, dp(5));
             t.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    startActivity(new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, h.page));
+                    Net.then(HomeActivity.this, new Intent(HomeActivity.this, TeletextActivity.class).putExtra(TeletextActivity.PAGE, h.page));
                 }
             });
             ttImg.addView(t);
@@ -368,8 +377,26 @@ public class HomeActivity extends Activity {
     };
 
     /** the clock turns each minute */
+    private TextView wifiChip;
+    private boolean locTried;
+
+    private void showWifi() {
+        if (wifiChip == null) return;
+        if (!Net.online(this)) { wifiChip.setText("📶 Ei verkkoa"); return; }
+        if (Net.cellular(this)) { wifiChip.setText("📶 Mobiilidata"); return; }
+        String ssid = Net.current(this);
+        if (ssid.isEmpty() && !locTried) {
+            // Android hides the Wi-Fi name while location is off
+            locTried = true;
+            Net.locationOn(this);
+            ssid = Net.current(this);
+        }
+        wifiChip.setText("📶 " + (ssid.isEmpty() ? "Wi-Fi" : ssid));
+    }
+
     private final Runnable clock = new Runnable() {
         public void run() {
+            showWifi();
             if (panel != null) fillPanel(WardenFeed.paired(HomeActivity.this) ? WardenFeed.cached(HomeActivity.this) : null);
             handler.postDelayed(this, 60000 - System.currentTimeMillis() % 60000 + 50);
         }
@@ -425,7 +452,10 @@ public class HomeActivity extends Activity {
         TextView clk = left(String.format(java.util.Locale.ROOT, "%02d:%02d",
                 now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE)), 44, null);
         clk.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        when.addView(clk);
+        // one line always: on a narrow phone the font shrinks instead of the minutes wrapping
+        clk.setMaxLines(1);
+        clk.setAutoSizeTextTypeUniformWithConfiguration(20, 44, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        when.addView(clk, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
         when.addView(left(WEEKDAYS[now.get(java.util.Calendar.DAY_OF_WEEK) - 1] + " "
                 + now.get(java.util.Calendar.DAY_OF_MONTH) + "." + (now.get(java.util.Calendar.MONTH) + 1) + ".", 18, "#B8C7D9"));
         top.addView(when, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -461,7 +491,7 @@ public class HomeActivity extends Activity {
             // a tap on the weather opens the hours and the week
             weather.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    startActivity(new Intent(HomeActivity.this, WeatherActivity.class));
+                    Net.then(HomeActivity.this, new Intent(HomeActivity.this, WeatherActivity.class));
                 }
             });
             weather.addView(left("Sää ›", 14, "#8FC1FF"));
@@ -615,7 +645,8 @@ public class HomeActivity extends Activity {
             int side = Math.min(w / cols - 20, h / rows - 26); // margins and the shadow
             if (side > bestSide) { bestSide = side; best = cols; }
         }
-        tileDp = Math.max(96, Math.min(170, bestSide));
+        // never wider than the screen: a narrow phone may go under the 96 dp floor
+        tileDp = Math.min(w / best - 20, Math.max(96, Math.min(170, bestSide)));
         return best;
     }
 
@@ -655,11 +686,14 @@ public class HomeActivity extends Activity {
         View t = tileView(getDrawable(icon), label);
         t.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, NewsActivity.class).putExtra(NewsActivity.EXTRA_URL, url));
+                Net.then(HomeActivity.this, new Intent(HomeActivity.this, NewsActivity.class).putExtra(NewsActivity.EXTRA_URL, url));
             }
         });
         return t;
     }
+
+    /** apps that show nothing without the network */
+    private static final java.util.Set<String> NEEDS_NET = new java.util.HashSet<>(java.util.Arrays.asList("fi.sliqtly.warden"));
 
     private View tile(final String pkg) {
         PackageManager pm = getPackageManager();
@@ -677,7 +711,9 @@ public class HomeActivity extends Activity {
         View t = tileView(icon, label);
         t.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                Intent go = launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (NEEDS_NET.contains(pkg)) Net.then(HomeActivity.this, go); // Warden is a dark page without the network
+                else startActivity(go);
             }
         });
         return t;
@@ -750,31 +786,45 @@ public class HomeActivity extends Activity {
         return l;
     }
 
+    /** a Settings page (Settings joins the kiosk list first, then the lock lifts) */
+    private void openSettings(final String action) {
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                Policy.apply(app); // Settings into the kiosk list first
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        lock(false);
+                        try {
+                            startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        } catch (Exception e) {
+                            try {
+                                startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            } catch (Exception e2) {
+                                android.widget.Toast.makeText(HomeActivity.this, "Asetukset ei auennut: " + e2, android.widget.Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    }
+                });
+            }
+        }, "kotivahti-settings").start();
+    }
+
     private View parentView() {
         LinearLayout col = column();
         String until = DateFormat.getTimeFormat(this).format(new Date(Parent.until(this)));
         col.addView(text("Vanhemman tila, lukittuu klo " + until, 24));
-        col.addView(button("Asetukset", new Runnable() {
+        col.addView(button("Wi-Fi-verkot", new Runnable() {
             public void run() {
-                final Context app = getApplicationContext();
-                new Thread(new Runnable() {
-                    public void run() {
-                        Policy.apply(app); // Settings into the kiosk list first
-                        runOnUiThread(new Runnable() {
-                            public void run() {
-                                lock(false);
-                                try {
-                                    startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                                } catch (Exception e) {
-                                    android.widget.Toast.makeText(HomeActivity.this, "Asetukset ei auennut: " + e, android.widget.Toast.LENGTH_LONG).show();
-                                }
-                            }
-                        });
-                    }
-                }, "kotivahti-settings").start();
+                openSettings(Settings.ACTION_WIFI_SETTINGS);
             }
         }));
-        col.addView(button(WardenFeed.paired(this) ? "Warden liitetty ✓ (liitä uudelleen)" : "Liitä Warden", new Runnable() {
+        col.addView(button("Asetukset", new Runnable() {
+            public void run() {
+                openSettings(Settings.ACTION_SETTINGS);
+            }
+        }));
+        col.addView(button(WardenFeed.paired(this) ? "Warden ✓ – liitä uudelleen" : "Liitä Warden", new Runnable() {
             public void run() {
                 pairWarden();
             }
@@ -817,10 +867,6 @@ public class HomeActivity extends Activity {
                     confirmRelease();
                 }
             }));
-        }
-        for (String p : Policy.allowed(this)) {
-            View t = tile(p);
-            if (t != null) col.addView(t);
         }
         ScrollView s = new ScrollView(this);
         s.addView(col);
