@@ -452,7 +452,10 @@ public class HomeActivity extends Activity {
         TextView clk = left(String.format(java.util.Locale.ROOT, "%02d:%02d",
                 now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE)), 44, null);
         clk.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        when.addView(clk);
+        // one line always: on a narrow phone the font shrinks instead of the minutes wrapping
+        clk.setMaxLines(1);
+        clk.setAutoSizeTextTypeUniformWithConfiguration(20, 44, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        when.addView(clk, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
         when.addView(left(WEEKDAYS[now.get(java.util.Calendar.DAY_OF_WEEK) - 1] + " "
                 + now.get(java.util.Calendar.DAY_OF_MONTH) + "." + (now.get(java.util.Calendar.MONTH) + 1) + ".", 18, "#B8C7D9"));
         top.addView(when, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
