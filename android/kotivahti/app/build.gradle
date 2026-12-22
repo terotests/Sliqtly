@@ -15,8 +15,8 @@ android {
         // Android 10: private DNS, lock task features, call screening
         minSdk 29
         targetSdk 34
-        versionCode 52
-        versionName "1.16.3"
+        versionCode 53
+        versionName "1.16.4"
     }
 
     // One public key for every build: a Device Owner app is updated with

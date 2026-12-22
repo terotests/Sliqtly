@@ -645,7 +645,8 @@ public class HomeActivity extends Activity {
             int side = Math.min(w / cols - 20, h / rows - 26); // margins and the shadow
             if (side > bestSide) { bestSide = side; best = cols; }
         }
-        tileDp = Math.max(96, Math.min(170, bestSide));
+        // never wider than the screen: a narrow phone may go under the 96 dp floor
+        tileDp = Math.min(w / best - 20, Math.max(96, Math.min(170, bestSide)));
         return best;
     }
 
