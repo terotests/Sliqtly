@@ -127,6 +127,7 @@ public class HomeActivity extends Activity {
             wifiChip = text("", 14);
             wifiChip.setTextColor(Color.parseColor("#B8C7D9"));
             wifiChip.setPadding(dp(14), dp(8), dp(14), dp(8));
+            wifiChip.setShadowLayer(dp(3), 0, dp(1), Color.argb(200, 0, 0, 0)); // readable on a bright sky
             wifiChip.setOnClickListener(v -> startActivity(new Intent(this, NetworkActivity.class)));
             root.addView(wifiChip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
             showWifi();
@@ -197,8 +198,8 @@ public class HomeActivity extends Activity {
                 new int[]{Color.parseColor("#2A3F57"), Color.parseColor("#1A2738")});
         pb.setCornerRadius(dp(24));
         pb.setStroke(dp(1), Color.parseColor("#3E5C7C"));
-        panel.setBackground(pb);
-        panel.setElevation(dp(8));
+        panel.setBackground(Wallpaper.active() ? Wallpaper.glass(panel, dp(24), true) : pb);
+        panel.setElevation(Wallpaper.active() ? 0 : dp(8)); // a shadow shows through glass as a dark rim
         // a tap opens the whole week with times and places
         panel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -732,7 +733,7 @@ public class HomeActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         int pad = tileDp / 10;
         t.setPadding(dp(pad), dp(pad), dp(pad), dp(pad));
-        t.setBackground(buttonFace());
+        t.setBackground(Wallpaper.active() ? Wallpaper.glass(t, dp(28), false) : buttonFace());
         t.setElevation(dp(10));
         t.setClickable(true);
         t.setOnTouchListener(new View.OnTouchListener() {
@@ -753,6 +754,7 @@ public class HomeActivity extends Activity {
         int side = tileDp * (small ? 42 : 52) / 100;
         t.addView(iv, new LinearLayout.LayoutParams(dp(side), dp(side)));
         TextView tv = text(label, tileDp >= 180 ? 20 : tileDp >= 150 ? 17 : small ? 13 : 15);
+        if (Wallpaper.active()) tv.setShadowLayer(dp(2), 0, dp(1), Color.argb(170, 0, 0, 0));
         tv.setMaxLines(2);
         tv.setLineSpacing(0, 0.92f);
         tv.setShadowLayer(dp(3), 0, dp(1), Color.parseColor("#80000000"));
