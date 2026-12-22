@@ -129,7 +129,12 @@ public class HomeActivity extends Activity {
             wifiChip.setPadding(dp(14), dp(8), dp(14), dp(8));
             wifiChip.setShadowLayer(dp(3), 0, dp(1), Color.argb(200, 0, 0, 0)); // readable on a bright sky
             wifiChip.setOnClickListener(v -> startActivity(new Intent(this, NetworkActivity.class)));
-            root.addView(wifiChip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+            // top left: the network, then a small brightness slider (the whole device, games too)
+            LinearLayout bar = new LinearLayout(this);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.addView(wifiChip);
+            if (Policy.owner(this)) bar.addView(brightness());
+            root.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
             showWifi();
         }
         if (!Pin.isSet(this) && !asking) askNewPin(false);
@@ -382,6 +387,56 @@ public class HomeActivity extends Activity {
 
     /** the clock turns each minute */
     private TextView wifiChip;
+
+    /** the lowest brightness the slider gives: the screen never goes dark for a child */
+    private static final int MIN_LIGHT = 25;
+
+    /** ☀ and a short slider; moving it turns automatic brightness off and sets the device's level */
+    private View brightness() {
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(dp(10), dp(2), dp(12), dp(2));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Color.argb(70, 8, 22, 38));
+        g.setCornerRadius(dp(20));
+        g.setStroke(dp(1), Color.argb(110, 255, 255, 255));
+        box.setBackground(g);
+        TextView sun = text("☀", 18);
+        sun.setPadding(0, 0, dp(4), 0);
+        sun.setShadowLayer(dp(2), 0, dp(1), Color.argb(170, 0, 0, 0));
+        box.addView(sun);
+        android.widget.SeekBar sb = new android.widget.SeekBar(this);
+        sb.setMax(255 - MIN_LIGHT);
+        int now = 128;
+        try { now = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS); } catch (Exception e) { /* the middle */ }
+        sb.setProgress(Math.max(0, now - MIN_LIGHT));
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar b, int v, boolean user) {
+                if (!user) return;
+                // this window at once, the device setting for the other apps
+                android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = (v + MIN_LIGHT) / 255f;
+                getWindow().setAttributes(lp);
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            public void onStopTrackingTouch(android.widget.SeekBar b) {
+                try {
+                    android.app.admin.DevicePolicyManager d = Policy.dpm(HomeActivity.this);
+                    d.setSystemSetting(Policy.admin(HomeActivity.this), Settings.System.SCREEN_BRIGHTNESS_MODE,
+                            String.valueOf(Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL));
+                    d.setSystemSetting(Policy.admin(HomeActivity.this), Settings.System.SCREEN_BRIGHTNESS,
+                            String.valueOf(b.getProgress() + MIN_LIGHT));
+                    android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                    getWindow().setAttributes(lp); // the device level holds now
+                } catch (Exception e) {
+                    // not the owner here: the window keeps its own level
+                }
+            }
+        });
+        box.addView(sb, new LinearLayout.LayoutParams(dp(150), dp(40)));
+        return box;
+    }
     private boolean locTried;
 
     private void showWifi() {
