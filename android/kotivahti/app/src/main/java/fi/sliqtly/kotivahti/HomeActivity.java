@@ -755,28 +755,42 @@ public class HomeActivity extends Activity {
         return l;
     }
 
+    /** a Settings page (Settings joins the kiosk list first, then the lock lifts) */
+    private void openSettings(final String action) {
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                Policy.apply(app); // Settings into the kiosk list first
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        lock(false);
+                        try {
+                            startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        } catch (Exception e) {
+                            try {
+                                startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            } catch (Exception e2) {
+                                android.widget.Toast.makeText(HomeActivity.this, "Asetukset ei auennut: " + e2, android.widget.Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    }
+                });
+            }
+        }, "kotivahti-settings").start();
+    }
+
     private View parentView() {
         LinearLayout col = column();
         String until = DateFormat.getTimeFormat(this).format(new Date(Parent.until(this)));
         col.addView(text("Vanhemman tila, lukittuu klo " + until, 24));
+        col.addView(button("Wi-Fi-verkot", new Runnable() {
+            public void run() {
+                openSettings(Settings.ACTION_WIFI_SETTINGS);
+            }
+        }));
         col.addView(button("Asetukset", new Runnable() {
             public void run() {
-                final Context app = getApplicationContext();
-                new Thread(new Runnable() {
-                    public void run() {
-                        Policy.apply(app); // Settings into the kiosk list first
-                        runOnUiThread(new Runnable() {
-                            public void run() {
-                                lock(false);
-                                try {
-                                    startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                                } catch (Exception e) {
-                                    android.widget.Toast.makeText(HomeActivity.this, "Asetukset ei auennut: " + e, android.widget.Toast.LENGTH_LONG).show();
-                                }
-                            }
-                        });
-                    }
-                }, "kotivahti-settings").start();
+                openSettings(Settings.ACTION_SETTINGS);
             }
         }));
         col.addView(button(WardenFeed.paired(this) ? "Warden liitetty ✓ (liitä uudelleen)" : "Liitä Warden", new Runnable() {
@@ -822,10 +836,6 @@ public class HomeActivity extends Activity {
                     confirmRelease();
                 }
             }));
-        }
-        for (String p : Policy.allowed(this)) {
-            View t = tile(p);
-            if (t != null) col.addView(t);
         }
         ScrollView s = new ScrollView(this);
         s.addView(col);
