@@ -141,18 +141,21 @@ const T = (s: string, size = 24) => <div className="tx">
 
 ```css
 .tx { align-items: center; }
-.tsh { position: absolute; left: 0px; top: 3px; width: 100%; text-align: center; font-weight: bold; color: rgba(0,40,70,0.45); }
+.tsh { position: absolute; left: 0px; top: 3px; width: 100%; text-align: center; font-weight: bold; color: rgba(0,25,40,0.7); }
 .tfg { text-align: center; font-weight: bold; color: #ffffff; }
 .gb { width: 240px; height: 62px; margin-top: 12px; border-radius: 24px; border-width: 3px; border-color: #ffffff;
   align-items: center; justify-content: center; shadow-radius: 0px; shadow-offset-y: 6px; }
 .gloss { position: absolute; left: 6%; top: 4px; width: 88%; height: 36%; border-radius: 12px; background-color: rgba(255,255,255,0.32); }
-.green  { gradient-from: #a6e86a; gradient-to: #34a82a; shadow-color: #1f7a1a; }
-.blue   { gradient-from: #7fd0ff; gradient-to: #2a7fdc; shadow-color: #1a4f9a; }
-.orange { gradient-from: #ffc45c; gradient-to: #f0841c; shadow-color: #b25a0c; }
-.red    { gradient-from: #ff9d8a; gradient-to: #e0473a; shadow-color: #962a20; }
+.green  { gradient-from: #6fcf3a; gradient-to: #1f8a1c; shadow-color: #135c12; }
+.blue   { gradient-from: #52b4f5; gradient-to: #1a64c8; shadow-color: #123f82; }
+.orange { gradient-from: #ffad3a; gradient-to: #e0680a; shadow-color: #8e4006; }
+.red    { gradient-from: #ff7a66; gradient-to: #c8301f; shadow-color: #7a1a10; }
 .panel { margin-top: 26px; padding: 44px 20px 24px 20px; border-radius: 30px; border-width: 6px; border-color: #2a8fd8;
   gradient-from: #fff8e4; gradient-to: #f2deb0; align-items: center; shadow-color: rgba(0,0,0,0.45); shadow-radius: 12px; shadow-offset-y: 8px; }
 ```
+
+White text needs a dark enough button and a strong shadow (as above). Big score numbers get no
+offset shadow, only one solid colour (dark on a light panel, gold on a dark one).
 
 Pick one style per game and use it on every screen: **glossy cartoon** (cream card, blue frame,
 candy buttons) for most games; **wood and gold** (brown gradient, gold frame and buttons, dark
