@@ -146,7 +146,7 @@ const T = (s: string, size = 24) => <div className="tx">
 .gb { width: 240px; height: 62px; margin-top: 12px; border-radius: 24px; border-width: 3px; border-color: #ffffff;
   align-items: center; justify-content: center; shadow-radius: 0px; shadow-offset-y: 6px; }
 .gloss { position: absolute; left: 6%; top: 4px; width: 88%; height: 36%; border-radius: 12px; background-color: rgba(255,255,255,0.32); }
-.green  { gradient-from: #6fcf3a; gradient-to: #1f8a1c; shadow-color: #135c12; }
+.green  { gradient-from: #3ea82a; gradient-to: #146b14; shadow-color: #0b450b; }
 .blue   { gradient-from: #52b4f5; gradient-to: #1a64c8; shadow-color: #123f82; }
 .orange { gradient-from: #ffad3a; gradient-to: #e0680a; shadow-color: #8e4006; }
 .red    { gradient-from: #ff7a66; gradient-to: #c8301f; shadow-color: #7a1a10; }
