@@ -110,3 +110,53 @@ if (over && overClock > 1) kids.push(
 `rg.save(key, value)` and `rg.load(key, fallback)` keep JSON values on the device: the chosen
 size or level, the best score (`if (!best || tries < best) rg.save("best", tries)`), stickers
 collected. Show a best score in the menu or the results panel; it gives a reason to play again.
+
+## A game-like look
+
+A flat coloured box reads as a web form. Make buttons, titles and panels look like a game's with
+what the engine paints (all checked on its GL renderer):
+
+- **Gradient**: `gradient-from: #a6e86a; gradient-to: #34a82a;` (top to bottom; `gradient-dir: 1`
+  left to right). `linear-gradient()` does nothing.
+- **Rim**: `border-width: 3px; border-color: #ffffff;`
+- **Lip** under a button (it looks pressable): `shadow-radius: 0px; shadow-offset-y: 6px;
+  shadow-color: #1f7a1a;` (the base colour ~40 % darker). With a radius and no offset it is a glow.
+  `box-shadow` and `border-bottom` do nothing.
+- **Gloss**: a child `<div className="gloss" />` first in the button: `position: absolute;
+  left: 6%; top: 4px; width: 88%; height: 36%; border-radius: 12px;
+  background-color: rgba(255,255,255,0.32);`
+- **Text shadow**: there is no `text-shadow`; put a darker copy of the text first, absolute,
+  3 px lower (`.tsh { position: absolute; left: 0px; top: 3px; width: 100%; text-align: center; }`).
+- **Ribbon title on a panel's edge**: a wrapper holds the panel (`margin-top: 26px`) and, after it,
+  the ribbon (`position: absolute; top: 0px`). Negative offsets are ignored, and a parent's
+  padding moves its absolute children too.
+- No descendant selectors (`.panel .title`): give each element its own class, or put size and
+  colours inline. Use `font-weight: bold`.
+
+```tsx
+const T = (s: string, size = 24) => <div className="tx">
+  <div className="tsh" style={{ fontSize: size }}>{s}</div><div className="tfg" style={{ fontSize: size }}>{s}</div></div>;
+// <div className="gb green" id="play" onClick={play}><div className="gloss" />{T("▶ Pelaa", 28)}</div>
+```
+
+```css
+.tx { align-items: center; }
+.tsh { position: absolute; left: 0px; top: 3px; width: 100%; text-align: center; font-weight: bold; color: rgba(0,40,70,0.45); }
+.tfg { text-align: center; font-weight: bold; color: #ffffff; }
+.gb { width: 240px; height: 62px; margin-top: 12px; border-radius: 24px; border-width: 3px; border-color: #ffffff;
+  align-items: center; justify-content: center; shadow-radius: 0px; shadow-offset-y: 6px; }
+.gloss { position: absolute; left: 6%; top: 4px; width: 88%; height: 36%; border-radius: 12px; background-color: rgba(255,255,255,0.32); }
+.green  { gradient-from: #a6e86a; gradient-to: #34a82a; shadow-color: #1f7a1a; }
+.blue   { gradient-from: #7fd0ff; gradient-to: #2a7fdc; shadow-color: #1a4f9a; }
+.orange { gradient-from: #ffc45c; gradient-to: #f0841c; shadow-color: #b25a0c; }
+.red    { gradient-from: #ff9d8a; gradient-to: #e0473a; shadow-color: #962a20; }
+.panel { margin-top: 26px; padding: 44px 20px 24px 20px; border-radius: 30px; border-width: 6px; border-color: #2a8fd8;
+  gradient-from: #fff8e4; gradient-to: #f2deb0; align-items: center; shadow-color: rgba(0,0,0,0.45); shadow-radius: 12px; shadow-offset-y: 8px; }
+```
+
+Pick one style per game and use it on every screen: **glossy cartoon** (cream card, blue frame,
+candy buttons) for most games; **wood and gold** (brown gradient, gold frame and buttons, dark
+brown text) for adventure and board games; **space glass** (deep blue panel, cyan rim with a glow,
+violet buttons) for space. Green = play, blue = menu, orange = choice, red = back or no. Keep the
+game's world visible behind the menu, the title as a plaque (gradient, rim, lip), the main button
+64–70 px high. RangerGames' docs/menus.md has all three styles as an example game.
